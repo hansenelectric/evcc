@@ -1537,6 +1537,7 @@
       "constant": "Preis",
       "estimate": "Schätzung",
       "lowestHour": "Günstigste Stunde",
+      "planner": "Prognose",
       "range": "Bereich"
     },
     "priceZoom": "vergrößern",

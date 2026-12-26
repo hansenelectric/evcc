@@ -34,6 +34,7 @@ export default defineComponent({
 	props: {
 		grid: { type: Array as PropType<UiForecastSlot[]>, required: true },
 		feedin: { type: Array as PropType<UiForecastSlot[]> },
+		planner: { type: Array as PropType<UiForecastSlot[]> },
 		currency: { type: String as PropType<CURRENCY> },
 		zoom: { type: Boolean, default: false },
 	},
@@ -44,6 +45,11 @@ export default defineComponent({
 		feedinSlots(): UiForecastSlot[] {
 			return this.feedin
 				? filterForecastSlots(this.feedin, this.startDate, this.endDate)
+				: [];
+		},
+		plannerSlots(): UiForecastSlot[] {
+			return this.planner
+				? filterForecastSlots(this.planner, this.startDate, this.endDate)
 				: [];
 		},
 		markPoints(): { coord: [number, number]; value: string }[] {
@@ -70,6 +76,7 @@ export default defineComponent({
 			const values = [
 				...this.slots.map((s) => s.value),
 				...this.feedinSlots.map((s) => s.value),
+				...this.plannerSlots.map((s) => s.value),
 			];
 			const dataMin = Math.min(...values);
 			const dataMax = Math.max(...values);
@@ -105,7 +112,7 @@ export default defineComponent({
 						params: {
 							value: [string, number];
 							seriesName: string;
-							data?: { closing?: boolean; estimate?: boolean };
+							data?: { closing?: boolean; estimate?: boolean; planner?: boolean };
 						}[]
 					) {
 						const points = params.filter((s) => !s.data?.closing);
@@ -113,7 +120,7 @@ export default defineComponent({
 						if (!p) return "";
 						const d = new Date(p.value[0]);
 						const time = `${vThis.weekdayShort(d)} ${vThis.fmtHourMinute(d)}`;
-						const showLabels = points.length > 1;
+						const showLabels = points.length > 1 || p.data?.planner;
 						const estimate = vThis.$t("forecast.price.estimate");
 						const rows = points.map((s) => ({
 							name: vThis.rowLabel(
@@ -156,6 +163,7 @@ export default defineComponent({
 						colors.export || "",
 						this.$t("main.energyflow.pvExport")
 					),
+					...this.plannerSeries(),
 				],
 			};
 		},
@@ -164,6 +172,32 @@ export default defineComponent({
 		rowLabel(name?: string, hint?: string): string | undefined {
 			if (name && hint) return `${name} (${hint})`;
 			return name || hint;
+		},
+		// planner forecast continuing the grid price, not joined as the price basis may differ
+		plannerSeries(): Record<string, unknown>[] {
+			const slots = this.plannerSlots;
+			const last = slots[slots.length - 1];
+			if (!last) return [];
+			const color = colors.muted || "";
+			// the round caps turn the short dashes into dots
+			const line = { type: [1, 5] };
+			return [
+				{
+					name: this.$t("forecast.price.planner"),
+					type: "line",
+					step: "end",
+					cursor: "default",
+					...hoverDot(color, line),
+					lineStyle: { color, ...lineDefaults, ...line },
+					data: [
+						...slots.map((s) => ({
+							value: [clampStart(s.start, this.startDate), s.value],
+							planner: true,
+						})),
+						{ value: [last.end, last.value], closing: true },
+					],
+				},
+			];
 		},
 		// known prices with gradient, estimates hatched with a thin line
 		priceSeries(

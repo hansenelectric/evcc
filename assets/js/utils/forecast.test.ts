@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
-import { expandForecast, findLowestSumSlotIndex, isStaticTariff } from "./forecast";
+import {
+  expandForecast,
+  findLowestSumSlotIndex,
+  isStaticTariff,
+  plannerExtension,
+} from "./forecast";
+import { SMART_COST_TYPE } from "@/types/evcc";
 
 describe("expandForecast", () => {
   test("expands slots to milliseconds", () => {
@@ -112,5 +118,38 @@ describe("isStaticTariff", () => {
       { start: 1735691400000, end: 1735692300000, value: 0.25 },
     ];
     expect(isStaticTariff(slots)).toBe(false);
+  });
+});
+
+describe("plannerExtension", () => {
+  const HOUR = 3600 * 1000;
+  const slot = (hour: number, value: number) => ({
+    start: hour * HOUR,
+    end: (hour + 1) * HOUR,
+    value,
+  });
+  const grid = [slot(0, 1), slot(1, 2)];
+  const planner = [slot(0, 3), slot(1, 4), slot(2, 5), slot(3, 6)];
+  const { PRICE_FORECAST, CO2 } = SMART_COST_TYPE;
+
+  test("only slots after the grid price", () => {
+    expect(plannerExtension(grid, planner, PRICE_FORECAST)).toEqual([slot(2, 5), slot(3, 6)]);
+  });
+
+  test("slot spanning the grid end is cut", () => {
+    const quarter = { start: 0, end: 2.25 * HOUR, value: 1 };
+    const [first] = plannerExtension([quarter], planner, PRICE_FORECAST);
+    expect(first).toEqual({ start: 2.25 * HOUR, end: 3 * HOUR, value: 5 });
+  });
+
+  test("co2 planner is ignored", () => {
+    expect(plannerExtension(grid, planner, CO2)).toEqual([]);
+  });
+
+  test("nothing to extend", () => {
+    expect(plannerExtension(grid, grid, PRICE_FORECAST)).toEqual([]);
+    expect(plannerExtension(undefined, planner, PRICE_FORECAST)).toEqual([]);
+    expect(plannerExtension([], planner, PRICE_FORECAST)).toEqual([]);
+    expect(plannerExtension(grid, undefined, PRICE_FORECAST)).toEqual([]);
   });
 });

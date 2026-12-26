@@ -1,11 +1,12 @@
-import type {
-  Forecast,
-  ForecastSlot,
-  SolarDetails,
-  UiForecast,
-  UiForecastSlot,
-  UiTimeseriesEntry,
-  UiSolarDetails,
+import {
+  SMART_COST_TYPE,
+  type Forecast,
+  type ForecastSlot,
+  type SolarDetails,
+  type UiForecast,
+  type UiForecastSlot,
+  type UiTimeseriesEntry,
+  type UiSolarDetails,
 } from "@/types/evcc";
 import deepCopy from "./deepClone";
 import { addDays, dayKey } from "./time";
@@ -101,6 +102,20 @@ export function isStaticTariff(slots?: UiForecastSlot[]): boolean {
   if (!Array.isArray(slots) || slots.length === 0) return false;
   const firstValue = slots[0].value;
   return slots.every((slot) => slot.value === firstValue);
+}
+
+// planner prices after the last known grid price. Other planner types (co2) have a different unit.
+export function plannerExtension(
+  grid?: UiForecastSlot[],
+  planner?: UiForecastSlot[],
+  plannerType?: SMART_COST_TYPE
+): UiForecastSlot[] {
+  if (plannerType !== SMART_COST_TYPE.PRICE_FORECAST) return [];
+  const gridEnd = grid?.[grid.length - 1]?.end;
+  if (!gridEnd || !planner) return [];
+  return planner
+    .filter(({ end }) => end > gridEnd)
+    .map((slot) => ({ ...slot, start: Math.max(slot.start, gridEnd) }));
 }
 
 export interface SlotWithValue {

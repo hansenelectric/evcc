@@ -47,6 +47,7 @@ function slots(min: number, max: number, estimateAfterHours = Infinity): UiForec
 interface Variant {
   grid: () => UiForecastSlot[];
   feedin?: () => UiForecastSlot[];
+  planner?: () => UiForecastSlot[];
 }
 
 const import_ = () => slots(0.15, 0.35);
@@ -61,6 +62,12 @@ const VARIANTS: Record<string, Variant> = {
   ImportExport: { grid: import_, feedin: export_ },
   ImportEstimate: { grid: importEstimate },
   ImportEstimateExport: { grid: importEstimate, feedin: export_ },
+  // planner forecast continues where the known prices end
+  PlannerForecast: {
+    grid: () => slots(0.15, 0.35).slice(0, KNOWN_HOURS * 4),
+    feedin: () => slots(0.03, 0.08).slice(0, KNOWN_HOURS * 4),
+    planner: () => slots(0.18, 0.4).slice(KNOWN_HOURS * 4),
+  },
   // estimates take over at different times
   BothEstimate: { grid: importEstimate, feedin: () => slots(0.03, 0.08, KNOWN_HOURS + 30) },
   ExportEstimate: { grid: import_, feedin: exportEstimate },
@@ -82,10 +89,11 @@ export const Overview: StoryFn<typeof PriceChart> = () => ({
   components: { PriceChart },
   setup() {
     return {
-      charts: Object.entries(VARIANTS).map(([name, { grid, feedin }]) => ({
+      charts: Object.entries(VARIANTS).map(([name, { grid, feedin, planner }]) => ({
         name,
         grid: grid(),
         feedin: feedin?.(),
+        planner: planner?.(),
       })),
       currency: CURRENCY.EUR,
       startDate: new Date(start()),
@@ -95,7 +103,7 @@ export const Overview: StoryFn<typeof PriceChart> = () => ({
   template: `<div class="p-4">
     <div v-for="c in charts" :key="c.name" class="mb-4">
       <h6 class="mb-0">{{ c.name }}</h6>
-      <PriceChart :grid="c.grid" :feedin="c.feedin" :currency="currency" :chart-width="1800" :start-date="startDate" :end-date="endDate" />
+      <PriceChart :grid="c.grid" :feedin="c.feedin" :planner="c.planner" :currency="currency" :chart-width="1800" :start-date="startDate" :end-date="endDate" />
     </div>
   </div>`,
 });

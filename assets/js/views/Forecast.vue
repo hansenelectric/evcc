@@ -88,6 +88,7 @@
 						<PriceChart
 							:grid="forecast.grid"
 							:feedin="showFeedin ? forecast.feedin : undefined"
+							:planner="plannerSlots"
 							:currency="currency"
 							:zoom="priceZoom"
 							:chart-width="chartWidth"
@@ -151,7 +152,8 @@ import minuteTicker from "@/mixins/minuteTicker";
 import api from "@/api";
 import settings from "@/settings";
 import store from "../store";
-import { adjustedSolar, ForecastType, isStaticTariff } from "@/utils/forecast";
+import type { UiForecastSlot } from "@/types/evcc";
+import { adjustedSolar, ForecastType, isStaticTariff, plannerExtension } from "@/utils/forecast";
 import { HOUR_MS, SLOT_MS, startOfHour } from "@/utils/time";
 
 const MIN_HOURS = 76;
@@ -207,6 +209,10 @@ export default defineComponent({
 		startDate(): Date {
 			return new Date(this.startTime);
 		},
+		plannerSlots(): UiForecastSlot[] {
+			const { grid, planner } = this.forecast;
+			return plannerExtension(grid, planner, store.state?.smartCostType);
+		},
 		maxEndDate(): Date {
 			return new Date(this.startDate.getTime() + MAX_HOURS * HOUR_MS);
 		},
@@ -216,6 +222,7 @@ export default defineComponent({
 			const series = [
 				this.forecast.grid,
 				this.forecast.feedin,
+				this.plannerSlots,
 				this.forecast.co2,
 				this.forecast.temperature,
 			].filter((s) => !isStaticTariff(s));

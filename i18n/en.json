@@ -1414,6 +1414,7 @@
       "constant": "Price",
       "estimate": "estimate",
       "lowestHour": "Cheapest hour",
+      "planner": "Forecast",
       "range": "Range"
     },
     "priceZoom": "zoom in",
