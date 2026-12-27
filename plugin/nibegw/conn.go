@@ -26,6 +26,12 @@ type value struct {
 	updated time.Time
 }
 
+// pair is a register value and the state register value that applied when it was read
+type pair struct {
+	data, state []byte
+	updated     time.Time
+}
+
 // Conn is a connection to a NibeGW gateway, shared by all plugins using the gateway.
 // The gateway broadcasts each response to all its clients, hence responses to other
 // clients' requests update the cache, too.
@@ -38,8 +44,9 @@ type Conn struct {
 
 	mu      sync.Mutex
 	values  map[uint16]value
-	pending map[uint16]bool
-	changed chan struct{} // closed and replaced on each update
+	pairs   map[[2]uint16]pair
+	pending map[[2]uint16]bool // refreshes in progress, second register is 0 for single values
+	changed chan struct{}      // closed and replaced on each update
 }
 
 var (
@@ -78,7 +85,8 @@ func NewConn(log *util.Logger, readURI, writeURI string) (*Conn, error) {
 		read:    read,
 		write:   write,
 		values:  make(map[uint16]value),
-		pending: make(map[uint16]bool),
+		pairs:   make(map[[2]uint16]pair),
+		pending: make(map[[2]uint16]bool),
 		changed: make(chan struct{}),
 	}
 	conns[key] = c
@@ -180,19 +188,11 @@ func (c *Conn) Read(reg uint16, cache time.Duration) ([]byte, error) {
 	v := c.values[reg]
 	age := time.Since(v.updated)
 
-	if age > cache && age <= max(cache, maxStale) && !c.pending[reg] {
-		c.pending[reg] = true
-
-		go func() {
+	if age > cache && age <= max(cache, maxStale) {
+		c.refresh([2]uint16{reg}, func() error {
 			_, err := c.update(reg, cache)
-			if err != nil {
-				c.log.DEBUG.Println(err)
-			}
-
-			c.mu.Lock()
-			delete(c.pending, reg)
-			c.mu.Unlock()
-		}()
+			return err
+		})
 	}
 	c.mu.Unlock()
 
@@ -201,6 +201,97 @@ func (c *Conn) Read(reg uint16, cache time.Duration) ([]byte, error) {
 	}
 
 	return c.update(reg, cache)
+}
+
+// refresh runs the update in the background unless already running. The caller must hold mu.
+func (c *Conn) refresh(key [2]uint16, update func() error) {
+	if c.pending[key] {
+		return
+	}
+	c.pending[key] = true
+
+	go func() {
+		if err := update(); err != nil {
+			c.log.DEBUG.Println(err)
+		}
+
+		c.mu.Lock()
+		delete(c.pending, key)
+		c.mu.Unlock()
+	}()
+}
+
+// updatePair queries the register and the state register. Registers can only be queried one by one,
+// hence the state is queried before and after the value until it did not change in between.
+func (c *Conn) updatePair(reg, state uint16, cache time.Duration) (pair, error) {
+	c.bus.Lock()
+	defer c.bus.Unlock()
+
+	key := [2]uint16{reg, state}
+
+	c.mu.Lock()
+	p := c.pairs[key]
+	c.mu.Unlock()
+
+	if time.Since(p.updated) <= cache {
+		return p, nil
+	}
+
+	before, err := c.query(state)
+	if err != nil {
+		return pair{}, err
+	}
+
+	for range attempts {
+		data, err := c.query(reg)
+		if err != nil {
+			return pair{}, err
+		}
+
+		after, err := c.query(state)
+		if err != nil {
+			return pair{}, err
+		}
+
+		if bytes.Equal(before, after) {
+			p := pair{data, after, time.Now()}
+
+			c.mu.Lock()
+			c.pairs[key] = p
+			c.mu.Unlock()
+
+			return p, nil
+		}
+
+		before = after
+	}
+
+	return pair{}, fmt.Errorf("register %d: state %d keeps changing", reg, state)
+}
+
+// ReadPair returns the raw register value together with the state register value that applied
+// when it was read. All callers share the same pair. Caching is identical to Read.
+func (c *Conn) ReadPair(reg, state uint16, cache time.Duration) ([]byte, []byte, error) {
+	key := [2]uint16{reg, state}
+
+	c.mu.Lock()
+	p := c.pairs[key]
+	age := time.Since(p.updated)
+
+	if age > cache && age <= max(cache, maxStale) {
+		c.refresh(key, func() error {
+			_, err := c.updatePair(reg, state, cache)
+			return err
+		})
+	}
+	c.mu.Unlock()
+
+	if age <= max(cache, maxStale) {
+		return p.data, p.state, nil
+	}
+
+	p, err := c.updatePair(reg, state, cache)
+	return p.data, p.state, err
 }
 
 // Write writes the raw register value and verifies it. Registers are heat pump settings
