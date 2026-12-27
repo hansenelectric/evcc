@@ -1,0 +1,13 @@
+# Started by evcc-update.path. Takes no input from evcc: the request file is
+# only a trigger, its content is never read.
+
+[Unit]
+Description=Update evcc package
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/evcc/update.sh
+StandardInput=null
+TimeoutStartSec=15min

@@ -8,19 +8,20 @@ import (
 
 	"github.com/evcc-io/evcc/util"
 	"github.com/google/go-github/v32/github"
+	"github.com/gorilla/mux"
 )
 
 var latest *github.RepositoryRelease
 
 // Run regularly checks version
-func Run(log *util.Logger, httpd webServer, outChan chan<- util.Param) {
+func Run(log *util.Logger, httpd webServer, auth mux.MiddlewareFunc, outChan chan<- util.Param) {
 	u := &watch{
 		log:     log,
 		outChan: outChan,
 		repo:    NewRepo(log, owner, repository),
 	}
 
-	httpd.Router().PathPrefix("/api/update").HandlerFunc(u.updateHandler)
+	httpd.Router().PathPrefix("/api/update").Handler(auth(http.HandlerFunc(u.updateHandler)))
 
 	c := make(chan *github.RepositoryRelease, 1)
 	go u.watchReleases(util.Version, c) // endless

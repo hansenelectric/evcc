@@ -1,0 +1,14 @@
+# Opt-in: lets evcc request its own package update from the UI.
+#
+#   sudo systemctl enable --now evcc-update.path
+#   sudo systemctl restart evcc
+
+[Unit]
+Description=Watch for evcc update requests
+
+[Path]
+PathChanged=/var/lib/evcc/update-request
+Unit=evcc-update.service
+
+[Install]
+WantedBy=multi-user.target

@@ -137,6 +137,14 @@ nfpms:
     contents:
       - src: ./packaging/init/evcc.service
         dst: /lib/systemd/system/evcc.service
+      - src: ./packaging/updater/evcc-update.path
+        dst: /lib/systemd/system/evcc-update.path
+      - src: ./packaging/updater/evcc-update.service
+        dst: /lib/systemd/system/evcc-update.service
+      - src: ./packaging/updater/update.sh
+        dst: /usr/lib/evcc/update.sh
+        file_info:
+          mode: 0755
 
     scripts:
       preinstall: ./packaging/scripts/preinstall.sh

@@ -5,13 +5,18 @@
 				<BrandLogo :custom-logo="customLogo" :custom-brand="customBrand" />
 			</a>
 		</template>
-		<div v-if="updateStarted">
+		<div v-if="updateStarted && uploadError">
+			<p class="text-danger mb-0">
+				{{ $t("footer.version.modalUpdateFailed", { error: uploadError }) }}
+			</p>
+		</div>
+		<div v-else-if="updateStarted">
 			<p>{{ $t("footer.version.modalUpdateStarted") }}</p>
 			<div class="progress my-3">
 				<div
 					class="progress-bar progress-bar-striped progress-bar-animated"
 					role="progressbar"
-					:style="{ width: uploadProgress + '%' }"
+					:style="{ width: `${uploadProgress ?? 100}%` }"
 				></div>
 			</div>
 			<p>{{ updateStatus }} {{ uploadMessage }}</p>
@@ -164,6 +169,7 @@ export default defineComponent({
 		hasUpdater: Boolean,
 		uploadMessage: String,
 		uploadProgress: Number,
+		uploadError: String,
 		customLogo: Boolean,
 		customBrand: String,
 		customWebsite: String,

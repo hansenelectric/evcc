@@ -559,7 +559,7 @@ func runRoot(cmd *cobra.Command, args []string) {
 
 	// skip update check for dev and nightly builds, reduces api load
 	if util.Version != util.DevVersion && !strings.Contains(util.Version, "-dev.") {
-		go updater.Run(log, httpd, valueChan)
+		go updater.Run(log, httpd, server.EnsureAuthHandler(authObject), valueChan)
 	}
 
 	// setup site
