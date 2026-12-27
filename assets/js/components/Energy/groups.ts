@@ -30,11 +30,11 @@ export function hasColorPicker(group: string): boolean {
 }
 
 const GROUP_COLOR_VAR: Record<string, string> = {
-  pv: "--evcc-dark-green",
+  pv: "--evcc-pv",
   forecast: "--evcc-dark-yellow",
   loadpoint: "--evcc-dark-green",
   grid: "--evcc-grid",
-  battery: "--evcc-darker-green",
+  battery: "--evcc-battery",
   consumer: "--evcc-price",
   meter: "--evcc-self",
 };
