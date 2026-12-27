@@ -296,6 +296,13 @@ func (d *dumper) Dump(name string, v any) {
 		})
 	}
 
+	if v, ok := api.Cap[api.TemperatureLimiter](v); ok {
+		d.measureTime(w, "Temp range", func() (string, error) {
+			minTemp, maxTemp, err := v.GetMinMaxTemp()
+			return fmt.Sprintf("%.0f..%.0f°C", minTemp, maxTemp), err
+		})
+	}
+
 	if v, ok := api.Cap[api.Vehicle](v); ok {
 		if len(v.Identifiers()) > 0 {
 			fmt.Fprintf(w, "Identifiers:\t%v\t\t\n", v.Identifiers())

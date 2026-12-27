@@ -476,6 +476,21 @@ func (i *iStatusReasoner) StatusReason() (api.Reason, error) {
 	return i.statusReasoner0()
 }
 
+func TemperatureLimiter(temperatureLimiter0 func() (float64, float64, error)) api.TemperatureLimiter {
+	if temperatureLimiter0 == nil {
+		return nil
+	}
+	return &iTemperatureLimiter{temperatureLimiter0}
+}
+
+type iTemperatureLimiter struct {
+	temperatureLimiter0 func() (float64, float64, error)
+}
+
+func (i *iTemperatureLimiter) GetMinMaxTemp() (float64, float64, error) {
+	return i.temperatureLimiter0()
+}
+
 func VehicleClimater(vehicleClimater0 func() (bool, error)) api.VehicleClimater {
 	if vehicleClimater0 == nil {
 		return nil
