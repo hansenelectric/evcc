@@ -201,24 +201,15 @@ render: |
     scale: 0.1
     cache: 1h
   {{- end }}
-  power: # the heat pump has a single power reading, assign it by current priority
-    source: js
-    script: |
-      (prio == 20) == {{ eq .application "hotwater" }} ? power : 0
-    in:
-      - name: power
-        type: float
-        config:
-          source: nibegw
-          host: {{ .host }}
-          register:
-            address: 32486 # current power consumption
-            decode: uint16
-      - name: prio # 10: off, 20: hot water, 30: heating, 40: pool, 60: cooling
-        type: int
-        config:
-          source: nibegw
-          host: {{ .host }}
-          register:
-            address: 43086
-            decode: uint8
+  power: # the heat pump has a single power reading, assign it by what it is currently doing
+    source: nibegw
+    host: {{ .host }}
+    register:
+      address: 32486 # current power consumption
+      decode: uint16
+    when:
+      register:
+        address: 43086 # priority, 10: off, 20: hot water, 30: heating, 40: pool, 60: cooling
+        decode: uint8
+      value: 20
+      invert: {{ ne .application "hotwater" }}

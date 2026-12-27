@@ -19,6 +19,19 @@ type NibeGW struct {
 	typ   string
 	scale float64
 	cache time.Duration
+	when  *nibeCondition
+}
+
+type nibeRegister struct {
+	Address uint16
+	Decode  string
+}
+
+// nibeCondition limits a value to a state of the heat pump
+type nibeCondition struct {
+	Register nibeRegister
+	Value    int64
+	Invert   bool
 }
 
 func init() {
@@ -34,17 +47,21 @@ func init() {
 //	  decode: int16 # int8 | uint8 | int16 | uint16
 //	scale: 0.1
 //	cache: 1m # age at which values are refreshed
+//	when: # optional, value is 0 unless the condition applied at the time of reading
+//	  register:
+//	    address: 43086
+//	    decode: uint8
+//	  value: 20
+//	  invert: false
 func NewNibeGWFromConfig(other map[string]any) (Plugin, error) {
 	cc := struct {
 		Host      string
 		ReadPort  int
 		WritePort int
-		Register  struct {
-			Address uint16
-			Decode  string
-		}
-		Scale float64
-		Cache time.Duration
+		Register  nibeRegister
+		Scale     float64
+		Cache     time.Duration
+		When      *nibeCondition
 	}{
 		ReadPort:  9999,
 		WritePort: 10000,
@@ -60,17 +77,18 @@ func NewNibeGWFromConfig(other map[string]any) (Plugin, error) {
 		return nil, fmt.Errorf("missing host")
 	}
 
-	if cc.Register.Address == 0 {
-		return nil, fmt.Errorf("missing register address")
-	}
-
 	if cc.Scale == 0 {
 		return nil, fmt.Errorf("invalid scale")
 	}
 
-	typ := strings.ToLower(cc.Register.Decode)
-	if _, _, err := nibeRange(typ); err != nil {
+	if err := cc.Register.validate(); err != nil {
 		return nil, err
+	}
+
+	if cc.When != nil {
+		if err := cc.When.Register.validate(); err != nil {
+			return nil, fmt.Errorf("when: %w", err)
+		}
 	}
 
 	conn, err := nibegw.NewConn(util.NewLogger("nibegw"),
@@ -84,10 +102,21 @@ func NewNibeGWFromConfig(other map[string]any) (Plugin, error) {
 	return &NibeGW{
 		conn:  conn,
 		reg:   cc.Register.Address,
-		typ:   typ,
+		typ:   cc.Register.Decode,
 		scale: cc.Scale,
 		cache: cc.Cache,
+		when:  cc.When,
 	}, nil
+}
+
+func (r *nibeRegister) validate() error {
+	if r.Address == 0 {
+		return fmt.Errorf("missing register address")
+	}
+
+	r.Decode = strings.ToLower(r.Decode)
+	_, _, err := nibeRange(r.Decode)
+	return err
 }
 
 func nibeRange(typ string) (int64, int64, error) {
@@ -106,20 +135,36 @@ func nibeRange(typ string) (int64, int64, error) {
 }
 
 func (p *NibeGW) get() (int64, error) {
-	b, err := p.conn.Read(p.reg, p.cache)
+	if p.when == nil {
+		b, err := p.conn.Read(p.reg, p.cache)
+		if err != nil {
+			return 0, err
+		}
+		return nibeDecode(p.typ, b), nil
+	}
+
+	b, state, err := p.conn.ReadPair(p.reg, p.when.Register.Address, p.cache)
 	if err != nil {
 		return 0, err
 	}
 
-	switch p.typ {
+	if (nibeDecode(p.when.Register.Decode, state) == p.when.Value) == p.when.Invert {
+		return 0, nil
+	}
+
+	return nibeDecode(p.typ, b), nil
+}
+
+func nibeDecode(typ string, b []byte) int64 {
+	switch typ {
 	case "int8":
-		return int64(int8(b[0])), nil
+		return int64(int8(b[0]))
 	case "uint8":
-		return int64(b[0]), nil
+		return int64(b[0])
 	case "int16":
-		return int64(int16(uint16(b[0]) | uint16(b[1])<<8)), nil
+		return int64(int16(uint16(b[0]) | uint16(b[1])<<8))
 	default:
-		return int64(uint16(b[0]) | uint16(b[1])<<8), nil
+		return int64(uint16(b[0]) | uint16(b[1])<<8)
 	}
 }
 
