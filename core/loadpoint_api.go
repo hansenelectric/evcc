@@ -599,9 +599,18 @@ func (lp *Loadpoint) GetUI() loadpoint.UIConfig {
 	return lp.Ui
 }
 
+// effectiveUI returns the ui settings, falling back to the temperature range reported by the charger
+func (lp *Loadpoint) effectiveUI() loadpoint.UIConfig {
+	ui := lp.Ui
+	if ui.MaxTemp <= ui.MinTemp && lp.chargerUI.MaxTemp > lp.chargerUI.MinTemp {
+		ui.MinTemp, ui.MaxTemp = lp.chargerUI.MinTemp, lp.chargerUI.MaxTemp
+	}
+	return ui
+}
+
 func (lp *Loadpoint) setUI(ui loadpoint.UIConfig) {
 	lp.Ui = ui
-	lp.publish(keys.UI, ui)
+	lp.publish(keys.UI, lp.effectiveUI())
 	lp.settings.SetJson(keys.UI, ui)
 }
 

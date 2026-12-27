@@ -19,6 +19,8 @@ package charger
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/evcc-io/evcc/api"
 	"github.com/evcc-io/evcc/api/implement"
@@ -64,6 +66,7 @@ func NewSgReadyFromConfig(ctx context.Context, other map[string]any) (api.Charge
 		GetMode                 *plugin.Config // optional
 		SetMaxPower             *plugin.Config // optional
 		DimPower                float64        // optional
+		MinTemp, MaxTemp        *plugin.Config // optional, temperature range for display
 		measurement.Temperature `mapstructure:",squash"`
 		measurement.Energy      `mapstructure:",squash"`
 	}{
@@ -126,6 +129,31 @@ func NewSgReadyFromConfig(ctx context.Context, other map[string]any) (api.Charge
 	}
 	implement.May(res, implement.Battery(tempG))
 	implement.May(res, implement.SocLimiter(limitTempG))
+
+	minTempG, err := cc.MinTemp.FloatGetter(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("min temp: %w", err)
+	}
+
+	maxTempG, err := cc.MaxTemp.FloatGetter(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("max temp: %w", err)
+	}
+
+	if (minTempG == nil) != (maxTempG == nil) {
+		return nil, errors.New("must have both min and max temp or none")
+	}
+
+	if minTempG != nil {
+		implement.Has(res, implement.TemperatureLimiter(func() (float64, float64, error) {
+			minTemp, err := minTempG()
+			if err != nil {
+				return 0, 0, err
+			}
+			maxTemp, err := maxTempG()
+			return minTemp, maxTemp, err
+		}))
+	}
 
 	return res, nil
 }

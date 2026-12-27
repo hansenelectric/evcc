@@ -107,6 +107,7 @@ type Loadpoint struct {
 	Soc             loadpoint.SocConfig
 	Enable, Disable loadpoint.ThresholdConfig
 	Ui              loadpoint.UIConfig // display-only, not used in control logic
+	chargerUI       loadpoint.UIConfig // temperature range reported by charger
 
 	// from yaml
 	DefaultMode     api.ChargeMode `mapstructure:"mode"`            // Default charge mode, used for disconnect
@@ -841,7 +842,7 @@ func (lp *Loadpoint) Prepare(site site.API, uiChan chan<- util.Param, pushChan c
 	lp.publish(keys.EnableDelay, lp.Enable.Delay)
 	lp.publish(keys.DisableDelay, lp.Disable.Delay)
 
-	lp.publish(keys.UI, lp.Ui)
+	lp.publish(keys.UI, lp.effectiveUI())
 
 	if phases := lp.getChargerPhysicalPhases(); phases != 0 {
 		if lp.phasesConfigured != phases && lp.phasesConfigured != 0 {
@@ -2387,6 +2388,28 @@ func (lp *Loadpoint) publishEnergyStats() {
 	lp.publish(keys.Last7d, stats.Last7d)
 }
 
+// publishTemperatureRange updates the display range from the charger. The last known range is kept on error.
+func (lp *Loadpoint) publishTemperatureRange() {
+	tl, ok := api.Cap[api.TemperatureLimiter](lp.charger)
+	if !ok {
+		return
+	}
+
+	minTemp, maxTemp, err := tl.GetMinMaxTemp()
+	if err != nil {
+		if !loadpoint.AcceptableError(err) {
+			lp.log.ERROR.Printf("charger temperature range: %v", err)
+		}
+		return
+	}
+
+	lp.Lock()
+	defer lp.Unlock()
+
+	lp.chargerUI = loadpoint.UIConfig{MinTemp: minTemp, MaxTemp: maxTemp}
+	lp.publish(keys.UI, lp.effectiveUI())
+}
+
 // publish state of charge, remaining charge duration and range
 //
 // - online vehicle connected: this allows estimating remaining energy/duration
@@ -2397,6 +2420,8 @@ func (lp *Loadpoint) publishEnergyStats() {
 //   - charger may still provide soc
 //   - no estimator
 func (lp *Loadpoint) publishSocAndRange() {
+	lp.publishTemperatureRange()
+
 	// consistent snapshot, the API may swap vehicle and estimator concurrently
 	v, socEstimator := lp.getVehicleAndSocEstimator()
 
