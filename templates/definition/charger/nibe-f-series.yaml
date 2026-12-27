@@ -1,0 +1,143 @@
+template: nibe-f-series
+products:
+  - brand: NIBE
+    description:
+      generic: F-Series (NibeGW)
+  - brand: METRO THERM
+    description:
+      generic: MetroAir (NibeGW)
+group: heating
+protocols: [other]
+requirements:
+  description:
+    de: |
+      Benötigt ein NibeGW-Gateway am RS485-Anschluss der Wärmepumpe, z. B. einen ESP32 mit [esphome-nibe](https://github.com/elupus/esphome-nibe). Das Gateway muss Anfragen von der IP-Adresse von evcc zulassen (`udp: source:`).
+      In der Wärmepumpe muss das Zubehör MODBUS 40 aktiviert sein. Eine SG-Ready-Verdrahtung ist nicht erforderlich. SG-Ready und Smart Price Adaption sollten nicht gleichzeitig verwendet werden.
+      Für Heizung und Warmwasser jeweils ein eigenes Gerät anlegen.
+    en: |
+      Requires a NibeGW gateway connected to the RS485 port of the heat pump, e.g. an ESP32 running [esphome-nibe](https://github.com/elupus/esphome-nibe). The gateway must accept requests from evcc's IP address (`udp: source:`).
+      The MODBUS 40 accessory must be enabled in the heat pump. SG Ready wiring is not required. Do not use SG Ready or smart price adaption at the same time.
+      Add separate devices for heating and hot water.
+params:
+  - name: host
+  - name: application
+    type: choice
+    choice: ["heating", "hotwater"]
+    required: true
+    description:
+      de: Heizung oder Warmwasser
+      en: Heating or hot water
+    help:
+      de: "heating: Boost erhöht die Parallelverschiebung der Heizkurve. hotwater: Boost aktiviert „vorübergehend Luxus“ für 3 Stunden, danach beendet die Wärmepumpe den Boost selbst. Dabei kann die Elektroheizpatrone verwendet werden."
+      en: "heating: boost raises the heating curve offset. hotwater: boost activates temporary lux for 3 hours, after which the heat pump ends it by itself. The immersion heater may be used."
+  - name: offset
+    type: int
+    default: 0
+    advanced: true
+    description:
+      de: Normale Parallelverschiebung
+      en: Normal heating curve offset
+    help:
+      de: Heizkurvenverschiebung (Menü 1.1) ohne Boost. Nur für Heizung.
+      en: Heating curve offset (menu 1.1) without boost. Heating only.
+  - name: boostoffset
+    type: int
+    default: 1
+    advanced: true
+    description:
+      de: Parallelverschiebung bei Boost
+      en: Heating curve offset during boost
+    help:
+      de: Muss größer als die normale Parallelverschiebung sein. Nur für Heizung.
+      en: Must be higher than the normal heating curve offset. Heating only.
+render: |
+  type: sgready
+  {{- if eq .application "heating" }}
+  setmode:
+    source: map
+    values:
+      2: {{ .offset }} # normal
+      3: {{ .boostoffset }} # boost
+    set:
+      source: nibegw
+      host: {{ .host }}
+      register:
+        address: 47011 # heat offset S1
+        decode: int8
+  getmode:
+    source: map
+    values:
+      {{ .offset }}: 2 # normal
+      {{ .boostoffset }}: 3 # boost
+    get:
+      source: nibegw
+      host: {{ .host }}
+      register:
+        address: 47011 # heat offset S1
+        decode: int8
+      cache: 1m
+  temp:
+    source: nibegw
+    host: {{ .host }}
+    register:
+      address: 40008 # BT2 supply temperature S1
+      decode: int16
+    scale: 0.1
+    cache: 1m
+  {{- else }}
+  setmode:
+    source: map
+    values:
+      2: 0 # normal
+      3: 1 # boost, 3 hours
+    set:
+      source: nibegw
+      host: {{ .host }}
+      register:
+        address: 48132 # temporary lux
+        decode: uint8
+  getmode:
+    source: map
+    values:
+      0: 2 # off
+      1: 3 # 3 hours
+      2: 3 # 6 hours
+      3: 3 # 12 hours
+      4: 3 # one time increase
+    get:
+      source: nibegw
+      host: {{ .host }}
+      register:
+        address: 48132 # temporary lux
+        decode: uint8
+      cache: 1m
+  temp:
+    source: nibegw
+    host: {{ .host }}
+    register:
+      address: 40013 # BT7 hot water top
+      decode: int16
+    scale: 0.1
+    cache: 1m
+  {{- end }}
+  power: # the heat pump has a single power reading, assign it by current priority
+    source: js
+    script: |
+      (prio == 20) == {{ eq .application "hotwater" }} ? power : 0
+    in:
+      - name: power
+        type: float
+        config:
+          source: nibegw
+          host: {{ .host }}
+          register:
+            address: 32486 # current power consumption
+            decode: uint16
+      - name: prio # 10: off, 20: hot water, 30: heating, 40: pool, 60: cooling
+        type: int
+        config:
+          source: nibegw
+          host: {{ .host }}
+          register:
+            address: 43086
+            decode: uint8
