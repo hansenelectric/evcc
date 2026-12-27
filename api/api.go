@@ -196,6 +196,11 @@ type SocLimiter interface {
 	GetLimitSoc() (int64, error)
 }
 
+// TemperatureLimiter returns the temperature range of a heating device in °C
+type TemperatureLimiter interface {
+	GetMinMaxTemp() (float64, float64, error)
+}
+
 // Dimmer provides EnWG §14a dimming
 type Dimmer interface {
 	Dimmed() (bool, error)

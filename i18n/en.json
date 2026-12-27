@@ -626,7 +626,7 @@
       "save": "Save",
       "solarShareReset": "Remove thresholds",
       "solarTitle": "Solar surplus behaviour",
-      "temperatureRangeHelp": "Display range for the temperature bar. Does not affect control.",
+      "temperatureRangeHelp": "Display range for the temperature bar. Leave both at 0 to use the range reported by the device, if available. Does not affect control.",
       "temperatureRangeTitle": "Temperature range",
       "tempSensorHelp": "External sensor. Replaces the temperature reported by the device.",
       "tempSensorLabel": "Dedicated temperature sensor",
