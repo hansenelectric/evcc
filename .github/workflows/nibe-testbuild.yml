@@ -1,0 +1,22 @@
+name: NIBE test build
+on:
+  push:
+    branches: [test/nibe-f-series-build]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-toolchain
+        with:
+          cache-scope: pr
+      - run: CGO_ENABLED=0 make build TAG_NAME=0.321.1-nibe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evcc-nibe-linux-amd64
+          path: evcc
+          retention-days: 14
