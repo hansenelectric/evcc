@@ -178,8 +178,7 @@ export function updateCssColors() {
   colors.pricePerKWh = get("--bs-gray-medium");
   colors.co2PerKWh = get("--bs-gray-medium");
   colors.light = get("--bs-gray-light");
-  // first palette entries follow the theme
-  colors.selfPalette[0] = normalizeHex(colors.self) || colors.selfPalette[0]!;
+  // first battery follows the theme
   colors.batteryPalette[0] = normalizeHex(get("--evcc-battery")) || colors.batteryPalette[0]!;
   colors.dark = document.documentElement.classList.contains("dark");
 }
