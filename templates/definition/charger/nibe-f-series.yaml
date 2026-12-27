@@ -84,6 +84,22 @@ render: |
       decode: int16
     scale: 0.1
     cache: 1m
+  mintemp:
+    source: nibegw
+    host: {{ .host }}
+    register:
+      address: 47015 # min supply temperature S1
+      decode: int16
+    scale: 0.1
+    cache: 1h
+  maxtemp:
+    source: nibegw
+    host: {{ .host }}
+    register:
+      address: 47019 # max supply temperature S1
+      decode: int16
+    scale: 0.1
+    cache: 1h
   {{- else }}
   setmode:
     source: map
@@ -119,6 +135,26 @@ render: |
       decode: int16
     scale: 0.1
     cache: 1m
+  mintemp: # 10°C below the normal start temperature
+    source: calc
+    add:
+      - source: nibegw
+        host: {{ .host }}
+        register:
+          address: 47044 # start temperature, normal mode
+          decode: int16
+        scale: 0.1
+        cache: 1h
+      - source: const
+        value: -10
+  maxtemp:
+    source: nibegw
+    host: {{ .host }}
+    register:
+      address: 47047 # stop temperature, luxury mode
+      decode: int16
+    scale: 0.1
+    cache: 1h
   {{- end }}
   power: # the heat pump has a single power reading, assign it by current priority
     source: js
