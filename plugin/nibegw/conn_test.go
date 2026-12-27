@@ -56,6 +56,7 @@ type pump struct {
 	reads, writes int
 	drop          int // number of requests to ignore
 	readonly      bool
+	onRead        func(regs map[uint16]uint16, reg uint16) // called after reading a register
 }
 
 func (p *pump) handle(b []byte) []byte {
@@ -78,6 +79,9 @@ func (p *pump) handle(b []byte) []byte {
 
 	p.reads++
 	v := p.regs[reg]
+	if p.onRead != nil {
+		p.onRead(p.regs, reg)
+	}
 	return response(cmdReadResponse, byte(reg), byte(reg>>8), byte(v), byte(v>>8), 0, 0)
 }
 
@@ -191,4 +195,62 @@ func TestWrite(t *testing.T) {
 	p.readonly = true
 	p.mu.Unlock()
 	assert.ErrorContains(t, c.Write(47011, []byte{0}), "not accepted")
+}
+
+func TestReadPair(t *testing.T) {
+	const power, prio = 32486, 43086
+
+	// switches from heating to hot water between reading priority and power
+	switched := false
+	p := &pump{regs: map[uint16]uint16{power: 800, prio: 30}}
+	p.onRead = func(regs map[uint16]uint16, reg uint16) {
+		if reg == prio && !switched {
+			switched = true
+			regs[power], regs[prio] = 1100, 20
+		}
+	}
+	c := start(t, p)
+
+	data, state, err := c.ReadPair(power, prio, time.Hour)
+	require.NoError(t, err)
+	assert.Equal(t, uint16(1100), binary.LittleEndian.Uint16(data))
+	assert.Equal(t, byte(20), state[0])
+
+	// prio, power, prio, power, prio
+	reads, _ := p.count()
+	assert.Equal(t, 5, reads)
+
+	// single values received later must not break up the pair
+	p.mu.Lock()
+	p.regs[power], p.regs[prio] = 18, 10
+	p.mu.Unlock()
+	_, err = c.update(prio, 0)
+	require.NoError(t, err)
+
+	data, state, err = c.ReadPair(power, prio, time.Hour)
+	require.NoError(t, err)
+	assert.Equal(t, uint16(1100), binary.LittleEndian.Uint16(data))
+	assert.Equal(t, byte(20), state[0])
+
+	// expired: served from cache and refreshed in background as a whole
+	data, state, err = c.ReadPair(power, prio, 0)
+	require.NoError(t, err)
+	assert.Equal(t, uint16(1100), binary.LittleEndian.Uint16(data))
+	assert.Equal(t, byte(20), state[0])
+
+	assert.Eventually(t, func() bool {
+		data, state, err := c.ReadPair(power, prio, time.Hour)
+		return err == nil && data[0] == 18 && state[0] == 10
+	}, time.Second, 5*time.Millisecond)
+
+	// permanently changing state
+	p.mu.Lock()
+	p.onRead = func(regs map[uint16]uint16, reg uint16) {
+		if reg == prio {
+			regs[prio]++
+		}
+	}
+	p.mu.Unlock()
+	_, err = c.updatePair(power, prio, 0)
+	assert.ErrorContains(t, err, "keeps changing")
 }
