@@ -1,8 +1,8 @@
-First Hansen Electric edition of evcc.
+Suggestions for heat pumps.
 
-- Hansen Electric look: name, logo, colors and contact details
-- NIBE F-Series heat pump: separate control of heating and hot water
-- Charts follow the custom colors
-- Install new versions from the About window. Enable once with `sudo systemctl enable --now evcc-update.path`, then restart evcc.
+- The optimizer suggests when to boost or dim heating and hot water, based on prices, solar forecast and expected demand. It only shows suggestions and changes nothing on the heat pump.
+- New setting "Flexibility" for heaters: how many hours the heat may be moved. 0 turns it off.
+
+Requires a sponsor token and the experimental optimizer. Suggestions need about one day of consumption history.
 
 Based on the evcc development version of 27 December 2026. evcc is made by the [evcc community](https://evcc.io), MIT license.
