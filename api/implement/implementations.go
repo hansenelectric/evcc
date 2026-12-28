@@ -491,6 +491,21 @@ func (i *iTemperatureLimiter) GetMinMaxTemp() (float64, float64, error) {
 	return i.temperatureLimiter0()
 }
 
+func TemperatureTarget(temperatureTarget0 func() (float64, error)) api.TemperatureTarget {
+	if temperatureTarget0 == nil {
+		return nil
+	}
+	return &iTemperatureTarget{temperatureTarget0}
+}
+
+type iTemperatureTarget struct {
+	temperatureTarget0 func() (float64, error)
+}
+
+func (i *iTemperatureTarget) GetTargetTemp() (float64, error) {
+	return i.temperatureTarget0()
+}
+
 func VehicleClimater(vehicleClimater0 func() (bool, error)) api.VehicleClimater {
 	if vehicleClimater0 == nil {
 		return nil

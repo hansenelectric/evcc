@@ -93,6 +93,7 @@ func generate(out io.Writer) error {
 		reflect.TypeFor[api.SocLimiter](),
 		reflect.TypeFor[api.StatusReasoner](),
 		reflect.TypeFor[api.TemperatureLimiter](),
+		reflect.TypeFor[api.TemperatureTarget](),
 		reflect.TypeFor[api.VehicleClimater](),
 		reflect.TypeFor[api.VehicleOdometer](),
 		reflect.TypeFor[api.VehiclePosition](),

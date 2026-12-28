@@ -600,10 +600,14 @@ func (lp *Loadpoint) GetUI() loadpoint.UIConfig {
 }
 
 // effectiveUI returns the ui settings, falling back to the temperature range reported by the charger
-func (lp *Loadpoint) effectiveUI() loadpoint.UIConfig {
-	ui := lp.Ui
+func (lp *Loadpoint) effectiveUI() loadpoint.UIState {
+	ui := loadpoint.UIState{UIConfig: lp.Ui, TargetTemp: lp.chargerTargetTemp}
 	if ui.MaxTemp <= ui.MinTemp && lp.chargerUI.MaxTemp > lp.chargerUI.MinTemp {
 		ui.MinTemp, ui.MaxTemp = lp.chargerUI.MinTemp, lp.chargerUI.MaxTemp
+	}
+	// an active boost ends at the limit
+	if lp.enabled && ui.TargetTemp > 0 {
+		ui.TargetTemp = min(ui.TargetTemp, float64(lp.effectiveLimitSoc()))
 	}
 	return ui
 }

@@ -67,6 +67,7 @@ func NewSgReadyFromConfig(ctx context.Context, other map[string]any) (api.Charge
 		SetMaxPower             *plugin.Config // optional
 		DimPower                float64        // optional
 		MinTemp, MaxTemp        *plugin.Config // optional, temperature range for display
+		TargetTemp              *plugin.Config // optional, current target temperature for display
 		measurement.Temperature `mapstructure:",squash"`
 		measurement.Energy      `mapstructure:",squash"`
 	}{
@@ -154,6 +155,12 @@ func NewSgReadyFromConfig(ctx context.Context, other map[string]any) (api.Charge
 			return minTemp, maxTemp, err
 		}))
 	}
+
+	targetTempG, err := cc.TargetTemp.FloatGetter(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("target temp: %w", err)
+	}
+	implement.May(res, implement.TemperatureTarget(targetTempG))
 
 	return res, nil
 }

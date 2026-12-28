@@ -629,6 +629,8 @@ export interface LoadpointUi {
   minTemp: number;
   /** Upper bound of the temperature scale for heating devices, in degrees. */
   maxTemp: number;
+  /** Temperature the heating device is currently aiming for, in degrees. Shown instead of the limit. */
+  targetTemp?: number;
 }
 
 /** Type of the smart charging limit. */

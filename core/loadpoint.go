@@ -106,10 +106,11 @@ type Loadpoint struct {
 	MeterRef      string `mapstructure:"meter"`      // Charge meter reference
 	TempSensorRef string `mapstructure:"tempSensor"` // Temp sensor reference (heating devices)
 
-	Soc             loadpoint.SocConfig
-	Enable, Disable loadpoint.ThresholdConfig
-	Ui              loadpoint.UIConfig // display-only, not used in control logic
-	chargerUI       loadpoint.UIConfig // temperature range reported by charger
+	Soc               loadpoint.SocConfig
+	Enable, Disable   loadpoint.ThresholdConfig
+	Ui                loadpoint.UIConfig // display-only, not used in control logic
+	chargerUI         loadpoint.UIConfig // temperature range reported by charger
+	chargerTargetTemp float64            // target temperature reported by charger
 
 	// from yaml
 	DefaultMode       api.ChargeMode `mapstructure:"mode"`              // Default charge mode, used for disconnect
@@ -2495,6 +2496,28 @@ func (lp *Loadpoint) publishTemperatureRange() {
 	lp.publish(keys.UI, lp.effectiveUI())
 }
 
+// publishTargetTemperature updates the displayed target temperature from the charger. The last known value is kept on error.
+func (lp *Loadpoint) publishTargetTemperature() {
+	tt, ok := api.Cap[api.TemperatureTarget](lp.charger)
+	if !ok {
+		return
+	}
+
+	temp, err := tt.GetTargetTemp()
+	if err != nil {
+		if !loadpoint.AcceptableError(err) {
+			lp.log.ERROR.Printf("charger target temperature: %v", err)
+		}
+		return
+	}
+
+	lp.Lock()
+	defer lp.Unlock()
+
+	lp.chargerTargetTemp = temp
+	lp.publish(keys.UI, lp.effectiveUI())
+}
+
 // publish state of charge, remaining charge duration and range
 //
 // - online vehicle connected: this allows estimating remaining energy/duration
@@ -2506,6 +2529,7 @@ func (lp *Loadpoint) publishTemperatureRange() {
 //   - no estimator
 func (lp *Loadpoint) publishSocAndRange() {
 	lp.publishTemperatureRange()
+	lp.publishTargetTemperature()
 
 	// consistent snapshot, the API may swap vehicle and estimator concurrently
 	v, socEstimator := lp.getVehicleAndSocEstimator()

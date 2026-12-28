@@ -56,8 +56,16 @@
 				:disabled="chargingPlanDisabled"
 				@open-modal="$emit('open-modal')"
 			/>
+			<LabelAndValue
+				v-if="heating && socBasedCharging && ui?.targetTemp"
+				class="flex-grow-1 text-end"
+				:label="$t('main.vehicle.tempLimit')"
+				:value="fmtTemperature(ui.targetTemp)"
+				align="end"
+				data-testid="target-temp"
+			/>
 			<LimitSocSelect
-				v-if="socBasedCharging"
+				v-else-if="socBasedCharging"
 				class="flex-grow-1 text-end"
 				:limit-soc="displayLimitSoc"
 				:range-per-soc="rangePerSoc"

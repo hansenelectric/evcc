@@ -62,11 +62,12 @@
 				type="range"
 				:min="lowerBound"
 				:max="upperBound"
-				:step="step"
+				:step="targetTemp ? 'any' : step"
+				:disabled="!!targetTemp"
 				:value="visibleLimitSoc"
 				class="slider"
 				:class="{ 'slider--active': sliderActive, 'slider--heating': heating }"
-				:style="{ '--thumb-pos': `${limitPosition}%` }"
+				:style="{ '--thumb-pos': `${thumbColorPosition}%` }"
 				@mousedown="changeLimitSocStart"
 				@touchstart="changeLimitSocStart"
 				@input="movedLimitSoc"
@@ -124,6 +125,9 @@ export default defineComponent({
 		maxTemp() {
 			return this.ui?.maxTemp ?? 100;
 		},
+		targetTemp() {
+			return this.heating ? this.ui?.targetTemp : undefined;
+		},
 		lowerBound() {
 			if (!this.heating) {
 				return 0;
@@ -143,6 +147,10 @@ export default defineComponent({
 		},
 		limitPosition() {
 			return this.toPercent(this.visibleLimitSoc);
+		},
+		thumbColorPosition() {
+			// the target may lie inside the fill, always use the warm end to keep it visible
+			return this.targetTemp ? 100 : this.limitPosition;
 		},
 		heatingHasTemp() {
 			return this.socBasedCharging && this.vehicleSoc > 0;
@@ -286,7 +294,7 @@ export default defineComponent({
 			return null;
 		},
 		visibleLimitSoc() {
-			return Number(this.selectedLimitSoc || this.effectiveLimitSoc);
+			return Number(this.targetTemp || this.selectedLimitSoc || this.effectiveLimitSoc);
 		},
 	},
 	watch: {
@@ -510,6 +518,12 @@ export default defineComponent({
 	background-size: 100cqw 100%;
 	background-position-x: var(--thumb-pos, 50%);
 	background-repeat: no-repeat;
+}
+.slider:disabled::-webkit-slider-thumb {
+	cursor: default;
+}
+.slider:disabled::-moz-range-thumb {
+	cursor: default;
 }
 .slider--heating:not(.slider--active)::-webkit-slider-thumb {
 	background: var(--evcc-gray);

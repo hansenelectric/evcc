@@ -53,6 +53,12 @@ type UIConfig struct {
 	MaxTemp float64 `json:"maxTemp"`
 }
 
+// UIState is the published ui config including values reported by the charger
+type UIState struct {
+	UIConfig
+	TargetTemp float64 `json:"targetTemp,omitempty"` // current target temperature, replaces the limit on display
+}
+
 func SplitConfig(payload map[string]any) (DynamicConfig, map[string]any, error) {
 	// split static and dynamic config via mapstructure
 	var cc struct {

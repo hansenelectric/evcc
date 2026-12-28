@@ -215,6 +215,11 @@ type TemperatureLimiter interface {
 	GetMinMaxTemp() (float64, float64, error)
 }
 
+// TemperatureTarget returns the temperature a heating device is currently aiming for in °C, display only
+type TemperatureTarget interface {
+	GetTargetTemp() (float64, error)
+}
+
 // Dimmer provides EnWG §14a dimming
 type Dimmer interface {
 	Dimmed() (bool, error)

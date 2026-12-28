@@ -107,6 +107,14 @@ render: |
       decode: int16
     scale: 0.1
     cache: 1m
+  targettemp:
+    source: nibegw
+    host: {{ .host }}
+    register:
+      address: 43009 # calculated supply temperature S1
+      decode: int16
+    scale: 0.1
+    cache: 1m
   mintemp:
     source: nibegw
     host: {{ .host }}
@@ -180,6 +188,59 @@ render: |
       decode: int16
     scale: 0.1
     cache: 1m
+  targettemp: # stop temperature of the active comfort mode, 0: unknown
+    source: js
+    script: |
+      lux > 0 ? luxury : comfort == 0 ? economy : comfort == 1 ? normal : comfort == 2 ? luxury : 0
+    in:
+      - name: lux
+        type: int
+        config:
+          source: nibegw
+          host: {{ .host }}
+          register:
+            address: 48132 # temporary lux
+            decode: uint8
+          cache: 1m
+      - name: comfort
+        type: int
+        config:
+          source: nibegw
+          host: {{ .host }}
+          register:
+            address: 47041 # hot water comfort mode
+            decode: int8
+          cache: 1m
+      - name: economy
+        type: float
+        config:
+          source: nibegw
+          host: {{ .host }}
+          register:
+            address: 47049 # stop temperature, economy mode
+            decode: int16
+          scale: 0.1
+          cache: 1h
+      - name: normal
+        type: float
+        config:
+          source: nibegw
+          host: {{ .host }}
+          register:
+            address: 47048 # stop temperature, normal mode
+            decode: int16
+          scale: 0.1
+          cache: 1h
+      - name: luxury
+        type: float
+        config:
+          source: nibegw
+          host: {{ .host }}
+          register:
+            address: 47047 # stop temperature, luxury mode
+            decode: int16
+          scale: 0.1
+          cache: 1h
   mintemp: # 10°C below the normal start temperature
     source: calc
     add:

@@ -303,6 +303,13 @@ func (d *dumper) Dump(name string, v any) {
 		})
 	}
 
+	if v, ok := api.Cap[api.TemperatureTarget](v); ok {
+		d.measureTime(w, "Target temp", func() (string, error) {
+			temp, err := v.GetTargetTemp()
+			return fmt.Sprintf("%.1f°C", temp), err
+		})
+	}
+
 	if v, ok := api.Cap[api.Vehicle](v); ok {
 		if len(v.Identifiers()) > 0 {
 			fmt.Fprintf(w, "Identifiers:\t%v\t\t\n", v.Identifiers())
