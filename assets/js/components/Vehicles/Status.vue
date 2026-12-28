@@ -67,6 +67,7 @@ import {
 	CHARGER_STATUS_REASON,
 	SMART_COST_TYPE,
 	type CURRENCY,
+	type HeaterAction,
 	type LoadpointSuggestion,
 	type VehicleStatus,
 	type Timeout,
@@ -181,7 +182,28 @@ export default defineComponent({
 			return this.effectivePlanSoc > this.vehicleLimitSoc;
 		},
 		showSuggestions(): boolean {
-			return this.connected && Boolean(this.suggestion?.actionable) && !this.optimizerGating;
+			return (
+				this.connected &&
+				Boolean(this.suggestion?.actionable) &&
+				!this.optimizerGating &&
+				!this.heaterSuggestion
+			);
+		},
+		heaterSuggestion(): HeaterAction | undefined {
+			const action = this.suggestion?.action;
+			return action === "boost" || action === "normal" || action === "dim"
+				? action
+				: undefined;
+		},
+		heaterNext(): string {
+			const { nextAction, nextStart } = this.suggestion || {};
+			if (!nextAction || !nextStart) return "";
+			return `${this.heaterActionLabel(nextAction)} ${this.fmtAbsoluteDate(new Date(nextStart))}`;
+		},
+		heaterSuggestionText(): string {
+			if (!this.heaterSuggestion) return "";
+			const current = this.heaterActionLabel(this.heaterSuggestion);
+			return this.heaterNext ? `${current} → ${this.heaterNext}` : current;
 		},
 		optimizerGating(): boolean {
 			return this.optimizerControlled && this.mode === CHARGE_MODE.SMART;
@@ -403,6 +425,19 @@ export default defineComponent({
 					clickHandler: () => this.$router.push("/optimize"),
 				},
 				{
+					id: "heaterSuggestion",
+					visible: this.connected && Boolean(this.heaterSuggestion),
+					content: this.heaterSuggestionText,
+					tooltipContent: this.$t("main.heatingStatus.suggestionTooltip", {
+						plan: this.heaterSuggestionText,
+					}),
+					iconComponent:
+						this.heaterSuggestion === "dim" ? OptimizerPauseIcon : OptimizerChargeIcon,
+					testId: "vehicle-status-heater-suggestion",
+					clickable: true,
+					clickHandler: () => this.$router.push("/optimize"),
+				},
+				{
 					id: "optimizerControlled",
 					visible: this.connected && this.optimizerGating,
 					tooltipContent: this.translateStatus("optimizerControlledTooltip"),
@@ -480,6 +515,9 @@ export default defineComponent({
 				if (this.$te(k, DEFAULT_LOCALE)) return this.$t(k);
 			}
 			return this.$t(`main.vehicleStatus.${key}`);
+		},
+		heaterActionLabel(action: HeaterAction): string {
+			return this.$t(`main.heatingStatus.action.${action}`);
 		},
 		openLoadpointSettings() {
 			this.$emit("open-loadpoint-settings");

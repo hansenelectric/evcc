@@ -335,6 +335,20 @@ func (mr *MockAPIMockRecorder) GetDefaultVehicleRef() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDefaultVehicleRef", reflect.TypeOf((*MockAPI)(nil).GetDefaultVehicleRef))
 }
 
+// GetDemandFlexibility mocks base method.
+func (m *MockAPI) GetDemandFlexibility() float64 {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDemandFlexibility")
+	ret0, _ := ret[0].(float64)
+	return ret0
+}
+
+// GetDemandFlexibility indicates an expected call of GetDemandFlexibility.
+func (mr *MockAPIMockRecorder) GetDemandFlexibility() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDemandFlexibility", reflect.TypeOf((*MockAPI)(nil).GetDemandFlexibility))
+}
+
 // GetDemandPredictor mocks base method.
 func (m *MockAPI) GetDemandPredictor() string {
 	m.ctrl.T.Helper()
@@ -1007,6 +1021,18 @@ func (m *MockAPI) SetDefaultVehicleRef(arg0 string) {
 func (mr *MockAPIMockRecorder) SetDefaultVehicleRef(arg0 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetDefaultVehicleRef", reflect.TypeOf((*MockAPI)(nil).SetDefaultVehicleRef), arg0)
+}
+
+// SetDemandFlexibility mocks base method.
+func (m *MockAPI) SetDemandFlexibility(hours float64) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "SetDemandFlexibility", hours)
+}
+
+// SetDemandFlexibility indicates an expected call of SetDemandFlexibility.
+func (mr *MockAPIMockRecorder) SetDemandFlexibility(hours any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetDemandFlexibility", reflect.TypeOf((*MockAPI)(nil).SetDemandFlexibility), hours)
 }
 
 // SetDemandPredictor mocks base method.

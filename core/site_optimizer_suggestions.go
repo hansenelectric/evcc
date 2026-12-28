@@ -87,7 +87,11 @@ func (site *Site) publishSuggestions() {
 			continue
 		}
 
-		s := site.suggestion(loadpointKey(id), loadpointCurrentAction(lp))
+		action := loadpointCurrentAction(lp)
+		if lp.demandShiftable() {
+			action = lp.heaterAction()
+		}
+		s := site.suggestion(loadpointKey(id), action)
 
 		var val any
 		if s != nil {

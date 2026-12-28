@@ -686,7 +686,13 @@
       "vehicleHelpDefault": "Always assume this vehicle is charging here. Auto-detection disabled. Manual override is possible.",
       "vehicleInvalid": "Vehicle does not exist",
       "vehicleLabel": "Default vehicle",
-      "vehiclesTitle": "Vehicles"
+      "vehiclesTitle": "Vehicles",
+      "demandFlexibility": {
+        "description": "Lets the optimizer plan when to boost or dim, based on prices and solar forecast. It only shows suggestions.",
+        "help": "Hours the heat may be moved, up to 12. 0 disables it.",
+        "label": "Flexibility",
+        "title": "Flexible demand"
+      }
     },
     "main": {
       "addLoadpoint": "Add charging point or heater",
@@ -1775,6 +1781,11 @@
       "toggleDetails": "Energy flow details"
     },
     "heatingStatus": {
+      "action": {
+        "boost": "Boost",
+        "dim": "Dim",
+        "normal": "Normal"
+      },
       "charging": "Heating…",
       "connected": "Standby.",
       "feedinPriorityPausing": "Heating paused to maximize feed-in.",
@@ -1782,6 +1793,7 @@
       "minTemp": "Minimum heating to {temp}.",
       "suggestionStartTooltip": "Optimizer recommends heating now.",
       "suggestionStopTooltip": "Optimizer recommends pausing the heating.",
+      "suggestionTooltip": "Optimizer suggestion: {plan}. Nothing is changed.",
       "vehicleLimit": "Heater limit",
       "waitForVehicle": "Ready to heat…"
     },

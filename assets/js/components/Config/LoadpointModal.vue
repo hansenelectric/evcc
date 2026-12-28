@@ -515,6 +515,29 @@
 							</FormRow>
 						</div>
 
+						<div v-if="chargerIsHeating && chargerIsContinuous">
+							<h6 class="mb-2">
+								{{ $t("config.loadpoint.demandFlexibility.title") }}
+							</h6>
+							<p class="text-muted">
+								{{ $t("config.loadpoint.demandFlexibility.description") }}
+							</p>
+							<FormRow
+								id="loadpointDemandFlexibility"
+								:label="$t('config.loadpoint.demandFlexibility.label')"
+								:help="$t('config.loadpoint.demandFlexibility.help')"
+							>
+								<PropertyField
+									id="loadpointDemandFlexibility"
+									v-model="values.demandFlexibility"
+									type="Float"
+									unit="h"
+									size="w-25 w-min-200"
+									class="me-2"
+								/>
+							</FormRow>
+						</div>
+
 						<div v-if="chargerIsHeating">
 							<h6 class="mb-2">{{ $t("config.loadpoint.temperatureRangeTitle") }}</h6>
 							<p class="text-muted">

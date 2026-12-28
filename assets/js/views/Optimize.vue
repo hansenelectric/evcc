@@ -273,10 +273,10 @@ export default defineComponent({
 		demandDetails(): DemandDetail[] {
 			return this.evopt?.details?.demandDetails || [];
 		},
-		// vehicle batteries and titled demand profiles are loadpoints
+		// vehicle batteries, heaters and titled demand profiles are loadpoints
 		loadpointColorKeys(): string[] {
 			const details: Titled[] = [
-				...this.batteryDetails.filter((d) => d.type === "vehicle"),
+				...this.batteryDetails.filter((d) => d.type !== "battery"),
 				...this.demandDetails.filter((d) => d.title),
 			];
 			return [...new Set(details.map(loadpointTitle))];

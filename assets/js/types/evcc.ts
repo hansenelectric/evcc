@@ -607,6 +607,7 @@ export interface ConfigLoadpoint {
   limitSoc?: number;
   minSoc?: number;
   demandPredictor?: DemandPredictor;
+  demandFlexibility?: number;
   circuit?: string;
   thresholds: {
     enable: LoadpointThreshold;
@@ -1325,10 +1326,17 @@ export interface BatterySuggestion {
   actionable?: boolean;
 }
 
+/** Operating mode of a heater. */
+export type HeaterAction = "boost" | "normal" | "dim";
+
 /** Battery optimizer suggestion for a loadpoint. */
 export interface LoadpointSuggestion {
-  /** Suggested charging action. */
-  action: "charge" | "stop";
+  /** Suggested charging action, or operating mode of a heater with flexible demand. */
+  action: "charge" | "stop" | HeaterAction;
+  /** Next planned operating mode of a heater. */
+  nextAction?: HeaterAction;
+  /** Start of the next planned operating mode. */
+  nextStart?: string;
   /** Recommended charge power in W. */
   charge?: number;
   /** Recommended discharge power in W. */
@@ -1704,7 +1712,7 @@ export interface BatteryResult {
 
 // Battery detail information for optimization
 export interface BatteryDetail {
-  type: "vehicle" | "battery"; // Type of battery
+  type: "vehicle" | "battery" | "heater"; // Type of battery, heater: shiftable heating demand
   title: string; // Display title
   name: string; // Internal name/identifier
   capacity: number; // Battery capacity (kWh)

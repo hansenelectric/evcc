@@ -112,10 +112,11 @@ type Loadpoint struct {
 	chargerUI       loadpoint.UIConfig // temperature range reported by charger
 
 	// from yaml
-	DefaultMode     api.ChargeMode `mapstructure:"mode"`            // Default charge mode, used for disconnect
-	Title           string         `mapstructure:"title"`           // UI title
-	Priority        int            `mapstructure:"priority"`        // Priority
-	DemandPredictor string         `mapstructure:"demandPredictor"` // Heating demand predictor, empty: charger default
+	DefaultMode       api.ChargeMode `mapstructure:"mode"`              // Default charge mode, used for disconnect
+	Title             string         `mapstructure:"title"`             // UI title
+	Priority          int            `mapstructure:"priority"`          // Priority
+	DemandPredictor   string         `mapstructure:"demandPredictor"`   // Heating demand predictor, empty: charger default
+	DemandFlexibility float64        `mapstructure:"demandFlexibility"` // Hours of heating demand the optimizer may shift, 0: disabled
 
 	// from yaml, deprecated
 	GuardDuration_ time.Duration `mapstructure:"guardduration"` // ignored, present for compatibility
@@ -134,6 +135,7 @@ type Loadpoint struct {
 	smartCostLimit           *float64 // always charge if consumption cost is below this value
 	solarShare               float64  // share of min charging power that must be solar in pv mode (0..1)
 	predictor                string   // heating demand predictor ("daily"/"weekday"/"temperature"), empty: charger default
+	demandFlexibility        float64  // hours of heating demand the optimizer may shift, 0: disabled
 	smartFeedInPriorityLimit *float64 // prevent charging if feed-in cost is above this value
 	batteryBoost             int      // battery boost state
 	batteryBoostLimit        int      // battery boost soc limit (0-100, 100=disabled)
@@ -346,6 +348,11 @@ func NewLoadpointFromConfig(log *util.Logger, settings settings.Settings, collec
 		lp.predictor = p
 	}
 
+	if err := validateDemandFlexibility(lp.DemandFlexibility); err != nil {
+		return lp, err
+	}
+	lp.demandFlexibility = lp.DemandFlexibility
+
 	// phase switching defaults based on charger capabilities
 	if !lp.hasPhaseSwitching() {
 		phases := lp.getChargerPhysicalPhases()
@@ -455,6 +462,9 @@ func (lp *Loadpoint) restoreSettings() {
 	}
 	if v, err := lp.settings.String(keys.DemandPredictor); err == nil {
 		lp.predictor = v
+	}
+	if v, err := lp.settings.Float(keys.DemandFlexibility); err == nil && validateDemandFlexibility(v) == nil {
+		lp.demandFlexibility = v
 	}
 	if v, err := lp.settings.Float(keys.SmartFeedInPriorityLimit); err == nil {
 		lp.setSmartFeedInPriorityLimit(&v)

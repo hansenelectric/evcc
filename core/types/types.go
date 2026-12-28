@@ -31,13 +31,16 @@ type Measurement struct {
 // Suggestion is the optimizer's advisory action for the current slot
 type Suggestion struct {
 	// Action is the recommended action for the current slot.
-	// home battery: normal|holddischarge|charge|holdcharge; loadpoint/vehicle: charge|stop
+	// home battery: normal|holddischarge|charge|holdcharge; loadpoint/vehicle: charge|stop; heater: boost|normal|dim
 	Action           string  `json:"action"`
 	Charge           float64 `json:"charge"`           // recommended charge power, W
 	Discharge        float64 `json:"discharge"`        // recommended discharge power, W
 	Grid             float64 `json:"grid"`             // planned site grid flow, positive means import, W
 	BatteryDischarge float64 `json:"batteryDischarge"` // planned home battery discharge feeding the site, W
 	BatteryCharge    float64 `json:"batteryCharge"`    // planned home battery charge, W
+	// NextAction is the heater's next planned action and its start
+	NextAction string    `json:"nextAction,omitempty"`
+	NextStart  time.Time `json:"nextStart,omitzero"`
 	// Actionable indicates the suggestion differs from the current operating mode.
 	Actionable bool `json:"actionable"`
 }

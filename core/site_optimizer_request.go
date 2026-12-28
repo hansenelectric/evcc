@@ -247,6 +247,16 @@ func (site *Site) optimizerRequest(battery []types.Measurement) (optimizer.Optim
 		})
 	}
 
+	for _, h := range heaters {
+		id := slices.IndexFunc(site.loadpoints, func(lp *Loadpoint) bool { return lp != nil && h.lp == loadpoint.API(lp) })
+		if id < 0 {
+			continue
+		}
+		if b, ok := site.heaterRequest(id, h, now); ok {
+			batteries = append(batteries, b)
+		}
+	}
+
 	for i, dev := range site.batteryMeters {
 		// measurements may lag the configured meters on an off-cycle trigger
 		if i >= len(battery) {

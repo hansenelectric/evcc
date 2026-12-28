@@ -123,6 +123,12 @@ Seasonal transitions are handled naturally: the 1-year lookback carries observat
 
 The optimizer therefore sees a home load that already includes all active heating loadpoints except those charging from surplus only, giving it an accurate demand baseline to plan solar surplus against.
 
+### Flexible demand (advisory)
+
+A `Continuous` heater with `api.Dimmer` and a `demandFlexibility` above 0 hours gets a storage entry next to its fixed demand (`core/site_optimizer_heating.go`): charging means boosting above the demand, discharging means dimming below it. Capacity is mean demand × hours with the neutral state at half, boost power is bounded by the highest measured slot, and `heatShiftEfficiency` keeps small price differences from shifting heat.
+
+The result is a `boost`/`normal`/`dim` suggestion with the next change. Nothing is controlled. The state carries over from the previous plan as if it had been followed. While the optimizer controls the site, the entry is omitted: heat that is not shifted must not enter the battery and vehicle plan.
+
 ## Key files
 
 | File | Purpose |

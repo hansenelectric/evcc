@@ -69,6 +69,7 @@ const (
 	batteryTypeLoadpoint batteryType = "loadpoint"
 	batteryTypeVehicle   batteryType = "vehicle"
 	batteryTypeBattery   batteryType = "battery"
+	batteryTypeHeater    batteryType = "heater"
 )
 
 type batteryDetail struct {
@@ -108,6 +109,9 @@ func (d batteryDetail) key() string {
 func (d batteryDetail) currentAction(site *Site) string {
 	if d.Type == batteryTypeBattery {
 		return site.batteryAction()
+	}
+	if d.Type == batteryTypeHeater {
+		return site.loadpoints[*d.loadpoint].heaterAction()
 	}
 	return loadpointCurrentAction(site.loadpoints[*d.loadpoint])
 }

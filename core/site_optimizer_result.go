@@ -226,6 +226,14 @@ func (site *Site) applyOptimizerResult(solve optimizerSolve, now time.Time) {
 			pvShare = pvSurplus * float64(batRes.ChargingPower[slot]) / slotHours / batteryCharge
 		}
 
+		if detail.Type == batteryTypeHeater {
+			if s := heaterSuggestion(batReq, batRes, schedule, slot); s.Action != "" {
+				s.Grid = float64(gridImport-gridExport) / slotHours
+				suggestions[detail.key()] = s
+			}
+			continue
+		}
+
 		suggestion := currentSlotSuggestion(detail, batReq, batRes, req.TimeSeries, req.EtaD, slot, gridImport, gridExport, slotHours, pvShare, solve.gap)
 		if suggestion.Action == "" {
 			continue

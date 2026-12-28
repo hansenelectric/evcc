@@ -686,7 +686,13 @@
       "vehicleHelpDefault": "Nimmt immer an, dass dieses Fahrzeug hier lädt. Auto-Erkennung deaktiviert. Manuelle Übersteuerung möglich.",
       "vehicleInvalid": "Fahrzeug existiert nicht",
       "vehicleLabel": "Standard-Fahrzeug",
-      "vehiclesTitle": "Fahrzeuge"
+      "vehiclesTitle": "Fahrzeuge",
+      "demandFlexibility": {
+        "description": "Der Optimizer plant anhand von Preisen und Solarprognose, wann verstärkt oder gedimmt geheizt werden soll. Es werden nur Vorschläge angezeigt.",
+        "help": "Stunden, um die Wärme verschoben werden darf, maximal 12. 0 deaktiviert die Funktion.",
+        "label": "Flexibilität",
+        "title": "Flexibler Bedarf"
+      }
     },
     "main": {
       "addAdditional": "Zusätzlichen Zähler hinzufügen",
@@ -1774,6 +1780,11 @@
       "toggleDetails": "Energiefluss-Details"
     },
     "heatingStatus": {
+      "action": {
+        "boost": "Boost",
+        "dim": "Dimmen",
+        "normal": "Normal"
+      },
       "charging": "Heize …",
       "connected": "Standby.",
       "feedinPriorityPausing": "Heizen pausiert, um die Einspeisung zu maximieren.",
@@ -1781,6 +1792,7 @@
       "minTemp": "Mindestheizung auf {temp}.",
       "suggestionStartTooltip": "Der Optimizer empfiehlt, jetzt zu heizen.",
       "suggestionStopTooltip": "Der Optimizer empfiehlt, das Heizen zu pausieren.",
+      "suggestionTooltip": "Vorschlag des Optimizers: {plan}. Es wird nichts geändert.",
       "vehicleLimit": "Heizungslimit",
       "waitForVehicle": "Bereit zum Heizen …"
     },

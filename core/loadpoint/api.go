@@ -235,6 +235,10 @@ type API interface {
 	GetDemandPredictor() string
 	// SetDemandPredictor sets the heating demand predictor, empty for the charger default
 	SetDemandPredictor(predictor string)
+	// GetDemandFlexibility returns the hours of heating demand the optimizer may shift, 0 if disabled
+	GetDemandFlexibility() float64
+	// SetDemandFlexibility sets the hours of heating demand the optimizer may shift
+	SetDemandFlexibility(hours float64)
 
 	// GetSmartFeedInPriorityLimit return the smart feed-in limit
 	GetSmartFeedInPriorityLimit() *float64
