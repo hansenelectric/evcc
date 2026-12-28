@@ -7,10 +7,11 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// edition releases append -he.<build> to the evcc version they are based on,
+// edition releases append -HE to the evcc version they are based on, further
+// releases on the same version append -HE.2, -HE.3 and so on,
 // releases for 0.321.1 have a fourth segment instead
 func TestEditionVersionOrder(t *testing.T) {
-	versions := []string{"0.321.1.1", "0.321.1.2", "0.322.0-he.1", "0.322.0-he.2", "0.322.0-he.10", "0.322.1-he.1"}
+	versions := []string{"0.321.1.1", "0.321.1.2", "0.322.0-HE", "0.322.0-HE.2", "0.322.0-HE.10", "0.322.1-HE"}
 	for i := 1; i < len(versions); i++ {
 		prev := version.Must(version.NewVersion(versions[i-1]))
 		next := version.Must(version.NewVersion(versions[i]))
