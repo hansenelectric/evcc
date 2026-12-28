@@ -1,0 +1,50 @@
+name: evcc
+arch: amd64
+version: ${VERSION}
+version_schema: none
+maintainer: Hansen Electric <evcc@hansenelectric.dk>
+vendor: Hansen Electric
+homepage: https://www.hansenelectric.dk
+description: EV Charge Controller, Hansen Electric edition
+license: MIT
+
+depends:
+  - adduser
+  - ucf
+
+deb:
+  compression: xz
+
+contents:
+  - src: ./evcc
+    dst: /usr/bin/evcc
+    file_info:
+      mode: 0755
+  - src: ./packaging/init/evcc.service
+    dst: /lib/systemd/system/evcc.service
+  - src: ./packaging/updater/evcc-update.path
+    dst: /lib/systemd/system/evcc-update.path
+  - src: ./packaging/updater/evcc-update.service
+    dst: /lib/systemd/system/evcc-update.service
+  - src: ./packaging/updater/update.sh
+    dst: /usr/lib/evcc/update.sh
+    file_info:
+      mode: 0755
+  - src: ./packaging/hansen-electric/zz-hansen-electric.conf
+    dst: /lib/systemd/system/evcc.service.d/zz-hansen-electric.conf
+  - src: ./packaging/hansen-electric/theme.css
+    dst: /usr/share/evcc-brand/theme.css
+  - src: ./packaging/hansen-electric/logo-light.svg
+    dst: /usr/share/evcc-brand/logo-light.svg
+  - src: ./packaging/hansen-electric/logo-dark.svg
+    dst: /usr/share/evcc-brand/logo-dark.svg
+  - src: ./packaging/hansen-electric/icon.png
+    dst: /usr/share/evcc-brand/icon.png
+  - src: ./LICENSE
+    dst: /usr/share/doc/evcc/copyright
+
+scripts:
+  preinstall: ./packaging/scripts/preinstall.sh
+  postinstall: ./postinstall.sh
+  preremove: ./packaging/scripts/preremove.sh
+  postremove: ./packaging/scripts/postremove.sh

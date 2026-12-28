@@ -1,0 +1,51 @@
+/* Hansen Electric theme for evcc.
+   Colors come from the Hansen Electric PowerPoint theme and logo:
+   #53A9FF, #151515, #333333, #666666, #D2EAF7, #F6F4F2, #FFC000, #00B050.
+   Energy sources: solar yellow, battery green, grid grey, grid export blue.
+   #1B6FC0 and #124E8A are darker shades of the brand blue, because #53A9FF
+   is too light to read as text on white.
+   evcc names its accent colors "green"; here they are blue. */
+
+:root {
+	--evcc-green: #d2eaf7;
+	--evcc-dark-green: #53a9ff;
+	--evcc-darker-green: #1b6fc0;
+	--evcc-darker-green-rgb: 27, 111, 192;
+	--evcc-darkest-green: #124e8a;
+	--evcc-darkest-green-rgb: 18, 78, 138;
+
+	--evcc-yellow: #ffc000;
+	--evcc-dark-yellow: #ffc000;
+	--evcc-darker-yellow: #8a6a00;
+
+	--evcc-pv: #ffc000;
+	--evcc-self: #ffc000;
+	--evcc-battery: #00b050;
+	--evcc-grid: #666666;
+	--evcc-export: #53a9ff;
+	--evcc-export-contrast: #1b6fc0;
+
+	--bs-gray-deep: #151515;
+	--bs-gray-darker: #242424;
+	--bs-gray-dark: #333333;
+	--bs-gray-medium: #8c8c8c;
+	--bs-gray-light: #b8b8b8;
+	--bs-gray-bright: #f6f4f2;
+	--bs-gray-brighter: #fbfaf9;
+
+	--evcc-gray: #666666;
+	--evcc-gray-50: #8c8c8c80;
+	--evcc-gray-25: #8c8c8c40;
+	--evcc-gray-15: #8c8c8c26;
+	--evcc-gray-10: #8c8c8c20;
+	--evcc-backdrop: #8c8c8caa;
+}
+
+:root.dark {
+	--evcc-gray: var(--bs-gray-light);
+	--evcc-backdrop: #000000aa;
+	--evcc-grid: #a9a9a9;
+	--evcc-export: #53a9ff;
+	--evcc-export-contrast: #53a9ff;
+	--evcc-accent3: #8cc6ff;
+}
