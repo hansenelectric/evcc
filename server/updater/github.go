@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	owner      = "evcc-io"
+	owner      = "hansenelectric"
 	repository = "evcc"
 
 	timeout = 30 * time.Second
