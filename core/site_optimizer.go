@@ -69,7 +69,6 @@ const (
 	batteryTypeLoadpoint batteryType = "loadpoint"
 	batteryTypeVehicle   batteryType = "vehicle"
 	batteryTypeBattery   batteryType = "battery"
-	batteryTypeHeater    batteryType = "heater"
 )
 
 type batteryDetail struct {
@@ -109,9 +108,6 @@ func (d batteryDetail) key() string {
 func (d batteryDetail) currentAction(site *Site) string {
 	if d.Type == batteryTypeBattery {
 		return site.batteryAction()
-	}
-	if d.Type == batteryTypeHeater {
-		return site.loadpoints[*d.loadpoint].heaterAction()
 	}
 	return loadpointCurrentAction(site.loadpoints[*d.loadpoint])
 }
@@ -303,7 +299,9 @@ func (site *Site) optimizerUpdate(battery []types.Measurement) error {
 		return errors.New("optimizer result expired")
 	}
 
-	site.applyOptimizerResult(optimizerSolve{req: req, details: details, res: *resp.JSON200, schedule: schedule, completed: now, gap: gap}, now)
+	solve := optimizerSolve{req: req, details: details, res: *resp.JSON200, schedule: schedule, completed: now, gap: gap}
+	solve.heaters = site.heaterPlans(solve, now)
+	site.applyOptimizerResult(solve, now)
 
 	return nil
 }
@@ -330,9 +328,10 @@ type optimizerSolve struct {
 	details   requestDetails
 	res       optimizer.OptimizationResult
 	schedule  optimizerSchedule
-	slot      int           // last applied slot
-	completed time.Time     // solve completion, not last reapply
-	gap       time.Duration // expected time until the next solve
+	slot      int                // last applied slot
+	completed time.Time          // solve completion, not last reapply
+	gap       time.Duration      // expected time until the next solve
+	heaters   map[int]heaterPlan // boost and dim plan by loadpoint id
 }
 
 // setLastOptimizerSolve remembers a solve's inputs for reapplySuggestions

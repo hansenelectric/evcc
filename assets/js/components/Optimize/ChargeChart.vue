@@ -92,7 +92,6 @@ export default defineComponent({
 					id: d.title ? loadpointTitle(d) : undefined,
 				})),
 				...this.batteryEntries("vehicle"),
-				...this.batteryEntries("heater"),
 				...this.batteryEntries("battery"),
 			];
 		},
@@ -226,7 +225,7 @@ export default defineComponent({
 						label: detail.title || detail.name,
 						color: this.batteryColors[index] || "",
 						data,
-						id: type === "battery" ? undefined : loadpointTitle(detail),
+						id: type === "vehicle" ? loadpointTitle(detail) : undefined,
 					},
 				];
 			});

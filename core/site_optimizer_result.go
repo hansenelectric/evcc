@@ -206,6 +206,13 @@ func (site *Site) applyOptimizerResult(solve optimizerSolve, now time.Time) {
 	var batteries []batteryResult
 	suggestions := make(map[string]types.Suggestion, len(req.Batteries))
 
+	for id, plan := range solve.heaters {
+		if s := plan.suggestion(schedule, slot); s.Action != "" {
+			s.Grid = float64(gridImport-gridExport) / slotHours
+			suggestions[loadpointKey(id)] = s
+		}
+	}
+
 	for i, batReq := range req.Batteries {
 		batRes := res.Batteries[i]
 		detail := details.BatteryDetails[i]
@@ -224,14 +231,6 @@ func (site *Site) applyOptimizerResult(solve optimizerSolve, now time.Time) {
 		var pvShare float64
 		if batteryCharge > 0 && slot >= 0 && slot < len(batRes.ChargingPower) {
 			pvShare = pvSurplus * float64(batRes.ChargingPower[slot]) / slotHours / batteryCharge
-		}
-
-		if detail.Type == batteryTypeHeater {
-			if s := heaterSuggestion(batReq, batRes, schedule, slot); s.Action != "" {
-				s.Grid = float64(gridImport-gridExport) / slotHours
-				suggestions[detail.key()] = s
-			}
-			continue
 		}
 
 		suggestion := currentSlotSuggestion(detail, batReq, batRes, req.TimeSeries, req.EtaD, slot, gridImport, gridExport, slotHours, pvShare, solve.gap)

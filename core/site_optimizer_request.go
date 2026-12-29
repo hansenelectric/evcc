@@ -46,6 +46,8 @@ type demandDetail struct {
 	Type   demandType `json:"type"`
 	Title  string     `json:"title,omitempty"`
 	Values []float32  `json:"values"`
+
+	loadpoint loadpoint.API // heating loadpoint
 }
 
 // endOfHorizonValue is the Wh value of energy left in storage at the end of the horizon, floored
@@ -244,17 +246,9 @@ func (site *Site) optimizerRequest(battery []types.Measurement) (optimizer.Optim
 			Type:   demandTypeHeating,
 			Title:  h.lp.GetTitle(),
 			Values: prorate(h.values, firstSlotDuration),
-		})
-	}
 
-	for _, h := range heaters {
-		id := slices.IndexFunc(site.loadpoints, func(lp *Loadpoint) bool { return lp != nil && h.lp == loadpoint.API(lp) })
-		if id < 0 {
-			continue
-		}
-		if b, ok := site.heaterRequest(id, h, now); ok {
-			batteries = append(batteries, b)
-		}
+			loadpoint: h.lp,
+		})
 	}
 
 	for i, dev := range site.batteryMeters {

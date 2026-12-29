@@ -9,44 +9,10 @@ import (
 	"github.com/evcc-io/evcc/tariff"
 	"github.com/evcc-io/evcc/util"
 	optimizer "github.com/evcc-io/optimizer/client"
+	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-func TestHeaterBattery(t *testing.T) {
-	demand := []float64{100, 200, 300, 200} // 800W mean
-
-	for _, tc := range []struct {
-		name              string
-		demand            []float64
-		maxPower, offset  float64
-		ok                bool
-		expectedSocInital float32
-	}{
-		{"neutral", demand, 3000, 0, true, 1200},
-		{"heated in advance", demand, 3000, 500, true, 1700},
-		{"offset exceeds capacity", demand, 3000, 5000, true, 2400},
-		{"postponed beyond capacity", demand, 3000, -5000, true, 0},
-		{"no room to boost", demand, 800, 0, false, 0},
-		{"no demand", make([]float64, 4), 3000, 0, false, 0},
-		{"no slots", nil, 3000, 0, false, 0},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			cfg, ok := heaterBattery(tc.demand, 3, tc.maxPower, tc.offset)
-			require.Equal(t, tc.ok, ok)
-			if !ok {
-				return
-			}
-
-			assert.Equal(t, tc.expectedSocInital, cfg.SInitial)
-			assert.Equal(t, float32(2400), cfg.SMax)
-			assert.Equal(t, float32(2200), cfg.CMax)
-			assert.Equal(t, float32(800), cfg.DMax)
-			assert.Equal(t, []float32{0, 0, 0, 1200}, cfg.SGoal)
-			assert.False(t, cfg.DischargeToGrid)
-		})
-	}
-}
 
 func heaterSchedule(start time.Time, slots int) optimizerSchedule {
 	var s optimizerSchedule
@@ -57,60 +23,202 @@ func heaterSchedule(start time.Time, slots int) optimizerSchedule {
 	return s
 }
 
-func TestHeaterSuggestion(t *testing.T) {
-	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	schedule := heaterSchedule(start, 5)
+// series returns 24 hours of quarter hour slots
+func series(f func(hour float64) float64) []float64 {
+	return lo.Times(96, func(i int) float64 { return f(float64(i) / slotsPerHour) })
+}
 
-	req := optimizer.BatteryConfig{CMax: 2000, DMax: 400}
-	res := optimizer.BatteryResult{
-		// boost, part-load, dim, dim, normal
-		ChargingPower:    []float32{500, 50, 0, 0, 0},
-		DischargingPower: []float32{0, 0, 100, 100, 5},
+func constant(v float64) func(float64) float64 {
+	return func(float64) float64 { return v }
+}
+
+func TestPlanHeater(t *testing.T) {
+	dt := heaterSchedule(time.Time{}, 96).dt
+
+	// cheap night, expensive evening
+	price := series(func(h float64) float64 {
+		switch {
+		case h >= 2 && h < 5:
+			return 0.0005
+		case h >= 17 && h < 21:
+			return 0.003
+		default:
+			return 0.0015
+		}
+	})
+
+	cost := func(energy, costs []float64) float64 {
+		return lo.Sum(lo.Map(energy, func(e float64, i int) float64 { return e * costs[i] }))
 	}
 
-	for _, tc := range []struct {
-		slot         int
-		action, next string
-		start        time.Time
+	check := func(t *testing.T, plan heaterPlan, maxPower, limit float64) {
+		t.Helper()
+
+		run := heaterMinSlots
+		for i, a := range plan.actions {
+			assert.GreaterOrEqual(t, plan.energy[i], -1e-6, "dimming can not save more than the demand")
+			assert.LessOrEqual(t, plan.energy[i], max(maxPower/slotsPerHour, plan.demand[i])+1e-6)
+			assert.LessOrEqual(t, plan.offset[i], limit+1e-6)
+			assert.GreaterOrEqual(t, plan.offset[i], -limit-1e-6)
+
+			if i > 0 && a != plan.actions[i-1] {
+				if plan.actions[i-1] != actionNormal {
+					assert.GreaterOrEqual(t, run, heaterMinSlots, "slot %d", i)
+				}
+				run = 0
+			}
+			run++
+		}
+		assert.GreaterOrEqual(t, plan.offset[len(plan.offset)-1], -limit/heaterStates*2, "no postponed heat at the end")
+	}
+
+	t.Run("steady demand", func(t *testing.T) {
+		demand := series(constant(100)) // 400W
+		plan, ok := planHeater(demand, price, dt, 3, 2000, 0, actionNormal)
+		require.True(t, ok)
+		check(t, plan, 2000, 600)
+
+		assert.Contains(t, plan.actions[8:20], actionBoost, "cheap night")
+		assert.GreaterOrEqual(t, lo.Count(plan.actions[17*4:21*4], actionDim), 11, "expensive evening")
+		assert.NotContains(t, plan.actions[17*4:21*4], actionBoost)
+		assert.Less(t, cost(plan.energy, price), cost(demand, price))
+	})
+
+	t.Run("no demand in the evening", func(t *testing.T) {
+		demand := series(func(h float64) float64 { return lo.Ternary(h >= 16 && h < 22, 0.0, 130.0) })
+		plan, ok := planHeater(demand, price, dt, 3, 2000, 0, actionNormal)
+		require.True(t, ok)
+		check(t, plan, 2000, lo.Sum(demand)/24*3/2)
+
+		assert.NotContains(t, plan.actions[17*4:21*4], actionDim, "nothing to save")
+	})
+
+	t.Run("constant price", func(t *testing.T) {
+		plan, ok := planHeater(series(constant(100)), series(constant(0.0015)), dt, 3, 2000, 0, actionNormal)
+		require.True(t, ok)
+		assert.Equal(t, []string{actionNormal}, lo.Uniq(plan.actions))
+	})
+
+	t.Run("small price difference", func(t *testing.T) {
+		costs := series(func(h float64) float64 { return lo.Ternary(h < 12, 0.00145, 0.0015) })
+		plan, ok := planHeater(series(constant(100)), costs, dt, 3, 2000, 0, actionNormal)
+		require.True(t, ok)
+		assert.Equal(t, []string{actionNormal}, lo.Uniq(plan.actions))
+	})
+
+	t.Run("postponed heat is recovered", func(t *testing.T) {
+		plan, ok := planHeater(series(constant(100)), series(constant(0.0015)), dt, 3, 2000, -600, actionDim)
+		require.True(t, ok)
+		check(t, plan, 2000, 600)
+		assert.Contains(t, plan.actions, actionBoost)
+	})
+
+	for name, tc := range map[string]struct {
+		demand          []float64
+		hours, maxPower float64
 	}{
-		{-1, "", "", time.Time{}},
-		{0, actionBoost, actionNormal, schedule.timestamps[1]},
-		{1, actionNormal, actionDim, schedule.timestamps[2]},
-		{2, actionDim, actionNormal, schedule.timestamps[4]},
-		{4, actionNormal, "", time.Time{}},
-		{5, "", "", time.Time{}},
+		"no slots":         {nil, 3, 2000},
+		"no demand":        {series(constant(0)), 3, 2000},
+		"no flexibility":   {series(constant(100)), 0, 2000},
+		"no room to boost": {series(constant(100)), 3, 400},
 	} {
-		s := heaterSuggestion(req, res, schedule, tc.slot)
-		assert.Equal(t, tc.action, s.Action, tc.slot)
-		assert.Equal(t, tc.next, s.NextAction, tc.slot)
-		assert.Equal(t, tc.start, s.NextStart, tc.slot)
+		t.Run(name, func(t *testing.T) {
+			_, ok := planHeater(tc.demand, price, dt, tc.hours, tc.maxPower, 0, actionNormal)
+			assert.False(t, ok)
+		})
 	}
 }
 
-func TestHeaterOffset(t *testing.T) {
+func TestMarginalCosts(t *testing.T) {
+	solve := optimizerSolve{
+		req: optimizer.OptimizationInput{
+			EtaC: 0.9, EtaD: 0.9,
+			TimeSeries: optimizer.TimeSeries{
+				PN: []float32{1, 2, 3, 2.5, 2, 4},
+				PE: []float32{.1, .2, .3, .4, .5, .6},
+			},
+			Batteries: []optimizer.BatteryConfig{{SMin: 0, SMax: 10000, PA: 0.45}},
+		},
+		details: requestDetails{BatteryDetails: []batteryDetail{{Type: batteryTypeBattery}}},
+		res: optimizer.OptimizationResult{
+			// import, export, battery, battery until empty, import, battery from stored value
+			GridImport: []float32{500, 0, 0, 0, 500, 0},
+			GridExport: []float32{0, 500, 0, 0, 0, 0},
+			Batteries: []optimizer.BatteryResult{{
+				ChargingPower:    []float32{0, 0, 0, 0, 0, 0},
+				DischargingPower: []float32{0, 0, 500, 500, 0, 0},
+				StateOfCharge:    []float32{1000, 1000, 500, 0, 0, 100},
+			}},
+		},
+	}
+
+	assert.InDeltaSlice(t, []float64{1, .2, 2.5, 2.5, 2, .5}, marginalCosts(solve), 1e-6)
+}
+
+func TestHeaterPlanSuggestion(t *testing.T) {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	schedule := heaterSchedule(start, 5)
+
+	plan := heaterPlan{
+		actions: []string{actionBoost, actionNormal, actionDim, actionDim, actionNormal},
+		demand:  []float64{100, 100, 100, 100, 100},
+		energy:  []float64{600, 100, 0, 0, 100},
+	}
+
+	for _, tc := range []struct {
+		slot              int
+		action, next      string
+		start             time.Time
+		charge, discharge float64
+	}{
+		{-1, "", "", time.Time{}, 0, 0},
+		{0, actionBoost, actionNormal, schedule.timestamps[1], 2000, 0},
+		{1, actionNormal, actionDim, schedule.timestamps[2], 0, 0},
+		{2, actionDim, actionNormal, schedule.timestamps[4], 0, 400},
+		{4, actionNormal, "", time.Time{}, 0, 0},
+		{5, "", "", time.Time{}, 0, 0},
+	} {
+		s := plan.suggestion(schedule, tc.slot)
+		assert.Equal(t, tc.action, s.Action, tc.slot)
+		assert.Equal(t, tc.next, s.NextAction, tc.slot)
+		assert.Equal(t, tc.start, s.NextStart, tc.slot)
+		assert.Equal(t, tc.charge, s.Charge, tc.slot)
+		assert.Equal(t, tc.discharge, s.Discharge, tc.slot)
+	}
+}
+
+func TestHeaterState(t *testing.T) {
 	now := time.Now()
-	id := 1
 
 	site := &Site{}
-	assert.Zero(t, site.heaterOffset(id, now), "no plan")
+	action, offset := site.heaterState(1, now)
+	assert.Equal(t, actionNormal, action, "no plan")
+	assert.Zero(t, offset, "no plan")
 
 	solve := &optimizerSolve{
 		schedule:  heaterSchedule(now.Add(-tariff.SlotDuration*3/2), 4),
 		completed: now.Add(-tariff.SlotDuration),
-		req:       optimizer.OptimizationInput{Batteries: []optimizer.BatteryConfig{{SInitial: 1000, SMax: 2000}}},
-		res:       optimizer.OptimizationResult{Batteries: []optimizer.BatteryResult{{StateOfCharge: []float32{1200, 1600, 1600, 1000}}}},
-		details:   requestDetails{BatteryDetails: []batteryDetail{{Type: batteryTypeHeater, loadpoint: &id}}},
+		heaters: map[int]heaterPlan{1: {
+			actions: []string{actionNormal, actionBoost, actionNormal, actionNormal},
+			offset:  []float64{200, 600, 600, 0},
+		}},
 	}
 	site.setLastOptimizerSolve(solve)
 
-	assert.InDelta(t, 400, site.heaterOffset(id, now), 1, "halfway through the second slot")
-	assert.Zero(t, site.heaterOffset(0, now), "other loadpoint")
+	action, offset = site.heaterState(1, now)
+	assert.Equal(t, actionBoost, action)
+	assert.InDelta(t, 400, offset, 1, "halfway through the second slot")
+
+	action, offset = site.heaterState(0, now)
+	assert.Equal(t, actionNormal, action, "other loadpoint")
+	assert.Zero(t, offset, "other loadpoint")
 
 	solve.completed = now.Add(-3 * tariff.SlotDuration)
-	assert.Zero(t, site.heaterOffset(id, now), "outdated plan")
+	_, offset = site.heaterState(1, now)
+	assert.Zero(t, offset, "outdated plan")
 }
 
-func TestHeaterRequest(t *testing.T) {
+func TestHeaterPlans(t *testing.T) {
 	ctx := t.Context()
 
 	heater, err := charger.NewFromConfig(ctx, "sgready", map[string]any{
@@ -149,12 +257,22 @@ func TestHeaterRequest(t *testing.T) {
 
 			site := &Site{log: util.NewLogger("foo"), loadpoints: []*Loadpoint{lp}}
 
-			b, ok := site.heaterRequest(0, heatingDemand{lp, []float64{100, 100}}, time.Now())
+			plans := site.heaterPlans(optimizerSolve{
+				req: optimizer.OptimizationInput{TimeSeries: optimizer.TimeSeries{
+					Dt: []int{900, 900},
+					PN: []float32{1, 1},
+					PE: []float32{0, 0},
+				}},
+				details: requestDetails{DemandDetails: []demandDetail{
+					{Type: demandTypeHome, Values: []float32{100, 100}},
+					{Type: demandTypeHeating, Values: []float32{100, 100}, loadpoint: lp},
+				}},
+			}, time.Now())
+
+			plan, ok := plans[0]
 			require.Equal(t, tc.expected, ok)
 			if ok {
-				assert.Equal(t, loadpointKey(0), b.detail.key())
-				assert.Equal(t, float32(400*tc.hours), b.cfg.SMax)
-				assert.False(t, b.detail.controlled(site), "advisory only")
+				assert.Equal(t, []string{actionNormal, actionNormal}, plan.actions)
 			}
 		})
 	}

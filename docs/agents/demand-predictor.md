@@ -15,11 +15,11 @@ Configured in two distinct places with different value sets:
 - **Charger template** (`charger/embed.go`): `predictor: [demandtemperature]` or `predictor: [demandweekday]`. Sets `api.DemandTemperature` / `api.DemandWeekday` feature flags that become the device default.
 - **Loadpoint** (`evcc.yaml` or UI "Demand forecast" modal): `demandPredictor: temperature` / `weekday` / `daily`. String values, overrides the charger default per loadpoint.
 
-| Strategy | Feature flag | Lookback | Best for |
-|---|---|---|---|
-| `daily` | *(none, fallback for chargers without a predictor feature)* | 28-day all-days average | Any heating device, zero config |
-| `weekday` | `api.DemandWeekday` | 28 days, same weekday | Schedule-driven loads: pool heaters, hot tubs, fixed-time boilers |
-| `temperature` | `api.DemandTemperature` | 7-day baseline + 1-year binned | Room heating: heat pumps, electric radiators, floor heating |
+| Strategy      | Feature flag                                                | Lookback                       | Best for                                                          |
+| ------------- | ----------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------- |
+| `daily`       | _(none, fallback for chargers without a predictor feature)_ | 28-day all-days average        | Any heating device, zero config                                   |
+| `weekday`     | `api.DemandWeekday`                                         | 28 days, same weekday          | Schedule-driven loads: pool heaters, hot tubs, fixed-time boilers |
+| `temperature` | `api.DemandTemperature`                                     | 7-day baseline + 1-year binned | Room heating: heat pumps, electric radiators, floor heating       |
 
 `activeDemandPredictor()` in `loadpoint_load_predictor.go` resolves the effective strategy: loadpoint-level override first, then charger feature flags (`DemandWeekday` or `DemandTemperature`), then `daily` as the fallback. A charger template with `predictor: [demandtemperature]` defaults to `temperature`, not `daily`.
 
@@ -56,6 +56,7 @@ Three failure modes motivate a data-driven second layer:
 **Non-linear COP.** A heat pump's coefficient of performance degrades non-linearly: roughly 4.5 at +10 °C, 3.0 at +2 °C, 2.0 at −10 °C. Electrical draw therefore scales non-linearly with thermal demand, which the linear formula cannot model.
 
 **Controller non-linearities.** Real heat-pump controllers exhibit:
+
 - Defrost surges: substantial electrical spikes when the evaporator ices over, typically in the −2 °C to +4 °C window
 - Morning boost curves: short high-power ramps after night setback
 - Compressor modulation limits: step-function behaviour at minimum/maximum load
@@ -125,21 +126,24 @@ The optimizer therefore sees a home load that already includes all active heatin
 
 ### Flexible demand (advisory)
 
-A `Continuous` heater with `api.Dimmer` and a `demandFlexibility` above 0 hours gets a storage entry next to its fixed demand (`core/site_optimizer_heating.go`): charging means boosting above the demand, discharging means dimming below it. Capacity is mean demand × hours with the neutral state at half, boost power is bounded by the highest measured slot, and `heatShiftEfficiency` keeps small price differences from shifting heat.
+A `Continuous` heater with `api.Dimmer` and a `demandFlexibility` above 0 hours gets a boost and dim plan (`core/site_optimizer_heating.go`). Its demand stays a fixed load in the optimizer request. The plan is computed from the result:
 
-The result is a `boost`/`normal`/`dim` suggestion with the next change. Nothing is controlled. The state carries over from the previous plan as if it had been followed. While the optimizer controls the site, the entry is omitted: heat that is not shifted must not enter the battery and vehicle plan.
+1. `marginalCosts` derives what another Wh costs in each slot: the import price, the lost feed-in revenue, or the value of the home battery energy that would cover it.
+2. `planHeater` picks boost, normal or dim per slot by dynamic programming. Dimming can only postpone the demand forecast for a slot, boosting is bounded by the highest measured slot, and the shifted heat stays within mean demand × hours. Boosted heat loses `1 - heatShiftEfficiency`, every change costs a small amount and an action lasts at least two slots.
+
+The result is a `boost`/`normal`/`dim` suggestion with the next change. Nothing is controlled. The state carries over from the previous plan as if it had been followed. There is no plan while the optimizer controls the site: heat that is going to be shifted must enter the battery and vehicle plan first.
 
 ## Key files
 
-| File | Purpose |
-|---|---|
-| `api/feature.go` | `DemandWeekday`, `DemandTemperature` feature flag constants |
-| `charger/embed.go` | `predictor:` YAML key to feature flags mapping for charger templates |
-| `core/loadpoint_load_predictor.go` | Strategy resolution, `GetDemandPredictor()`, `SetDemandPredictor()`, `demandProfile()`, `demandProfileWeekday()` |
-| `core/site_load_predictor.go` | `addHeatingDemand()`, `applyTemperatureCorrection()`, `lookupBin()` |
-| `core/metrics/db_profile.go` | `energyProfileTemperatureBinned()`, `energyProfileFiltered()` SQL queries |
-| `server/http_config_loadpoint_handler.go` | Exposes `demandPredictor` in the loadpoint config API response |
-| `assets/js/components/Config/LoadpointModal.vue` | UI "Demand forecast" selector, warning for missing weather source |
+| File                                             | Purpose                                                                                                          |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `api/feature.go`                                 | `DemandWeekday`, `DemandTemperature` feature flag constants                                                      |
+| `charger/embed.go`                               | `predictor:` YAML key to feature flags mapping for charger templates                                             |
+| `core/loadpoint_load_predictor.go`               | Strategy resolution, `GetDemandPredictor()`, `SetDemandPredictor()`, `demandProfile()`, `demandProfileWeekday()` |
+| `core/site_load_predictor.go`                    | `addHeatingDemand()`, `applyTemperatureCorrection()`, `lookupBin()`                                              |
+| `core/metrics/db_profile.go`                     | `energyProfileTemperatureBinned()`, `energyProfileFiltered()` SQL queries                                        |
+| `server/http_config_loadpoint_handler.go`        | Exposes `demandPredictor` in the loadpoint config API response                                                   |
+| `assets/js/components/Config/LoadpointModal.vue` | UI "Demand forecast" selector, warning for missing weather source                                                |
 
 ## Pull requests
 

@@ -1714,7 +1714,7 @@ export interface BatteryResult {
 
 // Battery detail information for optimization
 export interface BatteryDetail {
-  type: "vehicle" | "battery" | "heater"; // Type of battery, heater: shiftable heating demand
+  type: "vehicle" | "battery"; // Type of battery
   title: string; // Display title
   name: string; // Internal name/identifier
   capacity: number; // Battery capacity (kWh)
