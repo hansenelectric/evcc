@@ -1,8 +1,10 @@
 package core
 
 import (
+	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/evcc-io/evcc/core/loadpoint"
@@ -359,6 +361,33 @@ func (p heaterPlan) suggestion(schedule optimizerSchedule, slot int) types.Sugge
 	return s
 }
 
+// summary lists the planned periods and their consumption compared to the forecast demand. The log is
+// the only record of past plans, it allows comparing them with what the heater did.
+func (p heaterPlan) summary(schedule optimizerSchedule) string {
+	var res []string
+
+	for i := 0; i < min(schedule.len(), len(p.actions)); {
+		j, demand, energy := i, 0.0, 0.0
+		for ; j < min(schedule.len(), len(p.actions)) && p.actions[j] == p.actions[i]; j++ {
+			demand += p.demand[j]
+			energy += p.energy[j]
+		}
+
+		if p.actions[i] != actionNormal {
+			const layout = "02.01. 15:04"
+			res = append(res, fmt.Sprintf("%s %s - %s (%.0fWh, forecast %.0fWh)", p.actions[i],
+				schedule.timestamps[i].Local().Format(layout), schedule.end(j-1).Local().Format(layout), energy, demand))
+		}
+		i = j
+	}
+
+	if len(res) == 0 {
+		return actionNormal
+	}
+
+	return strings.Join(res, ", ")
+}
+
 // heaterState returns the state as of now, assuming that the heater followed the last plan.
 // Without a recent plan the heater is neutral.
 func (site *Site) heaterState(id int, now time.Time) heaterState {
@@ -402,6 +431,7 @@ func (site *Site) heaterPlans(solve optimizerSolve, now time.Time) map[int]heate
 		demand := lo.Map(d.Values, func(v float32, _ int) float64 { return float64(v) })
 		if plan, ok := planHeater(demand, costs, boostCosts, solve.req.TimeSeries.Dt, lp.GetDemandFlexibility(), lp.GetMaxDimHours(), lp.heaterMaxPower(now), site.heaterState(id, now), now); ok {
 			res[id] = plan
+			lp.log.INFO.Printf("heater plan: %s", plan.summary(solve.schedule))
 		}
 	}
 

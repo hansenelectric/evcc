@@ -250,6 +250,21 @@ func TestHeaterPlanSuggestion(t *testing.T) {
 	}
 }
 
+func TestHeaterPlanSummary(t *testing.T) {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local)
+
+	plan := heaterPlan{
+		actions: []string{actionBoost, actionBoost, actionNormal, actionDim},
+		demand:  []float64{100, 100, 100, 100},
+		energy:  []float64{500, 400, 100, 0},
+	}
+	assert.Equal(t, "boost 01.01. 00:00 - 01.01. 00:30 (900Wh, forecast 200Wh), dim 01.01. 00:45 - 01.01. 01:00 (0Wh, forecast 100Wh)",
+		plan.summary(heaterSchedule(start, 4)))
+
+	plan.actions = []string{actionNormal, actionNormal, actionNormal, actionNormal}
+	assert.Equal(t, actionNormal, plan.summary(heaterSchedule(start, 4)))
+}
+
 func TestHeaterState(t *testing.T) {
 	now := time.Now()
 	neutral := heaterState{action: actionNormal}
