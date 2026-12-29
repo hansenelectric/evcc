@@ -1,8 +1,8 @@
-Suggestions for heat pumps.
+Better suggestions and limits for heat pumps.
 
-- The optimizer suggests when to boost or dim heating and hot water, based on prices, solar forecast and expected demand. It only shows suggestions and changes nothing on the heat pump.
-- New setting "Flexibility" for heaters: how many hours the heat may be moved. 0 turns it off.
+- The boost and dim suggestions only dim when heat is expected to be needed, and last at least 30 minutes. They still change nothing on the heat pump.
+- The heat pump cards show the temperature the heat pump is currently aiming for as the limit (NIBE F-series).
 
-Requires a sponsor token and the experimental optimizer. Suggestions need about one day of consumption history.
+Suggestions require a sponsor token and the experimental optimizer.
 
 Based on the evcc development version of 27 December 2026. evcc is made by the [evcc community](https://evcc.io), MIT license.
