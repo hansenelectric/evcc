@@ -6,6 +6,8 @@ import (
 
 	"github.com/evcc-io/evcc/api"
 	"github.com/evcc-io/evcc/charger"
+	"github.com/evcc-io/evcc/core/loadpoint"
+	"github.com/evcc-io/evcc/core/settings"
 	"github.com/evcc-io/evcc/tariff"
 	"github.com/evcc-io/evcc/util"
 	optimizer "github.com/evcc-io/optimizer/client"
@@ -78,7 +80,7 @@ func TestPlanHeater(t *testing.T) {
 
 	t.Run("steady demand", func(t *testing.T) {
 		demand := series(constant(100)) // 400W
-		plan, ok := planHeater(demand, price, dt, 3, 2000, heaterState{action: actionNormal}, now)
+		plan, ok := planHeater(demand, price, price, dt, 3, 3, 2000, heaterState{action: actionNormal}, now)
 		require.True(t, ok)
 		check(t, plan, 2000, 600)
 
@@ -90,7 +92,7 @@ func TestPlanHeater(t *testing.T) {
 
 	t.Run("no demand in the evening", func(t *testing.T) {
 		demand := series(func(h float64) float64 { return lo.Ternary(h >= 16 && h < 22, 0.0, 130.0) })
-		plan, ok := planHeater(demand, price, dt, 3, 2000, heaterState{action: actionNormal}, now)
+		plan, ok := planHeater(demand, price, price, dt, 3, 3, 2000, heaterState{action: actionNormal}, now)
 		require.True(t, ok)
 		check(t, plan, 2000, lo.Sum(demand)/24*3/2)
 
@@ -101,34 +103,72 @@ func TestPlanHeater(t *testing.T) {
 		// little demand would take many hours to use up the flexibility
 		demand := series(func(h float64) float64 { return lo.Ternary(h >= 12, 20.0, 200.0) })
 		costs := series(func(h float64) float64 { return lo.Ternary(h >= 14 && h < 23, 0.003, 0.001) })
-		plan, ok := planHeater(demand, costs, dt, 3, 2000, heaterState{action: actionNormal}, now)
+		plan, ok := planHeater(demand, costs, costs, dt, 3, 3, 2000, heaterState{action: actionNormal}, now)
 		require.True(t, ok)
 		check(t, plan, 2000, lo.Sum(demand)/24*3/2)
 		assert.Contains(t, plan.actions, actionDim)
 
 		// also if it started in an earlier plan
-		plan, ok = planHeater(series(constant(100)), series(func(h float64) float64 { return lo.Ternary(h < 1.5, 0.003, 0.001) }), dt, 3, 2000,
+		plan, ok = planHeater(series(constant(100)), series(func(h float64) float64 { return lo.Ternary(h < 1.5, 0.003, 0.001) }), series(func(h float64) float64 { return lo.Ternary(h < 1.5, 0.003, 0.001) }), dt, 3, 3, 2000,
 			heaterState{action: actionDim, since: now.Add(-2 * time.Hour), offset: 200}, now)
 		require.True(t, ok)
 		assert.Equal(t, now.Add(-2*time.Hour), plan.since)
 		assert.NotContains(t, plan.actions[4:8], actionDim)
 	})
 
+	t.Run("dimming has its own limit", func(t *testing.T) {
+		plan, ok := planHeater(series(constant(100)), price, price, dt, 3, 1, 2000, heaterState{action: actionNormal}, now)
+		require.True(t, ok)
+		check(t, plan, 2000, 600)
+
+		assert.Contains(t, plan.actions, actionDim)
+		for i := range len(plan.actions) - 4 {
+			assert.NotEqual(t, []string{actionDim}, lo.Uniq(plan.actions[i:i+5]), "slot %d", i)
+		}
+	})
+
+	t.Run("boost only", func(t *testing.T) {
+		demand := series(constant(100))
+		for _, state := range []heaterState{
+			{action: actionNormal},
+			{action: actionDim, since: now.Add(-time.Hour), offset: -600}, // just switched off
+		} {
+			plan, ok := planHeater(demand, price, price, dt, 3, 0, 2000, state, now)
+			require.True(t, ok)
+
+			assert.NotContains(t, plan.actions, actionDim)
+			assert.Contains(t, plan.actions[8:20], actionBoost, "cheap night")
+			assert.GreaterOrEqual(t, lo.Min(plan.offset), 0.0, "nothing is postponed")
+			assert.LessOrEqual(t, lo.Max(plan.offset), 1200+1e-6)
+			assert.Less(t, cost(plan.energy, price), cost(demand, price))
+		}
+	})
+
+	t.Run("no boost from the battery", func(t *testing.T) {
+		// the battery covers the first half, but boosting would have to be paid at the grid price
+		costs := series(func(h float64) float64 { return lo.Ternary(h < 12, 0.0005, 0.0015) })
+		for _, dim := range []float64{0, 3} {
+			plan, ok := planHeater(series(constant(100)), costs, series(constant(0.0015)), dt, 3, dim, 2000, heaterState{action: actionNormal}, now)
+			require.True(t, ok)
+			assert.NotContains(t, plan.actions, actionBoost)
+		}
+	})
+
 	t.Run("constant price", func(t *testing.T) {
-		plan, ok := planHeater(series(constant(100)), series(constant(0.0015)), dt, 3, 2000, heaterState{action: actionNormal}, now)
+		plan, ok := planHeater(series(constant(100)), series(constant(0.0015)), series(constant(0.0015)), dt, 3, 3, 2000, heaterState{action: actionNormal}, now)
 		require.True(t, ok)
 		assert.Equal(t, []string{actionNormal}, lo.Uniq(plan.actions))
 	})
 
 	t.Run("small price difference", func(t *testing.T) {
 		costs := series(func(h float64) float64 { return lo.Ternary(h < 12, 0.00145, 0.0015) })
-		plan, ok := planHeater(series(constant(100)), costs, dt, 3, 2000, heaterState{action: actionNormal}, now)
+		plan, ok := planHeater(series(constant(100)), costs, costs, dt, 3, 3, 2000, heaterState{action: actionNormal}, now)
 		require.True(t, ok)
 		assert.Equal(t, []string{actionNormal}, lo.Uniq(plan.actions))
 	})
 
 	t.Run("postponed heat is recovered", func(t *testing.T) {
-		plan, ok := planHeater(series(constant(100)), series(constant(0.0015)), dt, 3, 2000, heaterState{action: actionDim, since: now.Add(-time.Hour), offset: -600}, now)
+		plan, ok := planHeater(series(constant(100)), series(constant(0.0015)), series(constant(0.0015)), dt, 3, 3, 2000, heaterState{action: actionDim, since: now.Add(-time.Hour), offset: -600}, now)
 		require.True(t, ok)
 		check(t, plan, 2000, 600)
 		assert.Contains(t, plan.actions, actionBoost)
@@ -144,7 +184,7 @@ func TestPlanHeater(t *testing.T) {
 		"no room to boost": {series(constant(100)), 3, 400},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, ok := planHeater(tc.demand, price, dt, tc.hours, tc.maxPower, heaterState{action: actionNormal}, now)
+			_, ok := planHeater(tc.demand, price, price, dt, tc.hours, 3, tc.maxPower, heaterState{action: actionNormal}, now)
 			assert.False(t, ok)
 		})
 	}
@@ -173,7 +213,9 @@ func TestMarginalCosts(t *testing.T) {
 		},
 	}
 
-	assert.InDeltaSlice(t, []float64{1, .2, 2.5, 2.5, 2, .5}, marginalCosts(solve), 1e-6)
+	costs, boost := marginalCosts(solve)
+	assert.InDeltaSlice(t, []float64{1, .2, 2.5, 2.5, 2, .5}, costs, 1e-6)
+	assert.InDeltaSlice(t, []float64{1, .2, 3, 2.5, 2, 4}, boost, 1e-6, "not from the battery")
 }
 
 func TestHeaterPlanSuggestion(t *testing.T) {
@@ -303,4 +345,19 @@ func TestHeaterPlans(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMaxDimHours(t *testing.T) {
+	lp := NewLoadpoint(util.NewLogger("foo"), settings.NewDatabaseSettingsAdapter("foo"))
+	lp.SetDemandFlexibility(3)
+	assert.Equal(t, 3.0, lp.GetMaxDimHours(), "same as flexibility unless set")
+
+	_ = loadpoint.DynamicConfig{DemandFlexibility: 4}.Apply(lp) // no charger
+	assert.Equal(t, 4.0, lp.GetMaxDimHours(), "not part of the request")
+
+	lp.SetMaxDimHours(0)
+	assert.Equal(t, 0.0, lp.GetMaxDimHours())
+
+	lp.SetMaxDimHours(13)
+	assert.Equal(t, 0.0, lp.GetMaxDimHours(), "invalid")
 }

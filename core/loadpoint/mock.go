@@ -461,6 +461,20 @@ func (mr *MockAPIMockRecorder) GetMaxCurrent() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMaxCurrent", reflect.TypeOf((*MockAPI)(nil).GetMaxCurrent))
 }
 
+// GetMaxDimHours mocks base method.
+func (m *MockAPI) GetMaxDimHours() float64 {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetMaxDimHours")
+	ret0, _ := ret[0].(float64)
+	return ret0
+}
+
+// GetMaxDimHours indicates an expected call of GetMaxDimHours.
+func (mr *MockAPIMockRecorder) GetMaxDimHours() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMaxDimHours", reflect.TypeOf((*MockAPI)(nil).GetMaxDimHours))
+}
+
 // GetMaxPhaseCurrent mocks base method.
 func (m *MockAPI) GetMaxPhaseCurrent() float64 {
 	m.ctrl.T.Helper()
@@ -1131,6 +1145,18 @@ func (m *MockAPI) SetMaxCurrent(arg0 float64) error {
 func (mr *MockAPIMockRecorder) SetMaxCurrent(arg0 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetMaxCurrent", reflect.TypeOf((*MockAPI)(nil).SetMaxCurrent), arg0)
+}
+
+// SetMaxDimHours mocks base method.
+func (m *MockAPI) SetMaxDimHours(hours float64) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "SetMaxDimHours", hours)
+}
+
+// SetMaxDimHours indicates an expected call of SetMaxDimHours.
+func (mr *MockAPIMockRecorder) SetMaxDimHours(hours any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetMaxDimHours", reflect.TypeOf((*MockAPI)(nil).SetMaxDimHours), hours)
 }
 
 // SetMeterRef mocks base method.

@@ -43,6 +43,7 @@ func getLoadpointDynamicConfig(lp loadpoint.API) loadpoint.DynamicConfig {
 		SolarShare:               lp.GetSolarShare(),
 		DemandPredictor:          lp.GetDemandPredictor(),
 		DemandFlexibility:        lp.GetDemandFlexibility(),
+		MaxDimHours:              new(lp.GetMaxDimHours()),
 		Thresholds:               lp.GetThresholds(),
 		Soc:                      lp.GetSocConfig(),
 		UI:                       lp.GetUI(),

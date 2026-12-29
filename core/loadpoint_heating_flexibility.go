@@ -46,6 +46,43 @@ func (lp *Loadpoint) SetDemandFlexibility(hours float64) {
 	}
 }
 
+func validateMaxDimHours(hours float64) error {
+	if !(hours >= 0 && hours <= maxDemandFlexibility) {
+		return fmt.Errorf("invalid max dim hours: %g, must be between 0 and %g hours", hours, maxDemandFlexibility)
+	}
+	return nil
+}
+
+// GetMaxDimHours returns the hours the optimizer may dim the heater at a time, 0 if never.
+// Unless set it is the same as the demand flexibility.
+func (lp *Loadpoint) GetMaxDimHours() float64 {
+	lp.RLock()
+	defer lp.RUnlock()
+	if lp.maxDimHours != nil {
+		return *lp.maxDimHours
+	}
+	return lp.demandFlexibility
+}
+
+// SetMaxDimHours sets the hours the optimizer may dim the heater at a time, invalid values are ignored
+func (lp *Loadpoint) SetMaxDimHours(hours float64) {
+	if err := validateMaxDimHours(hours); err != nil {
+		lp.log.WARN.Println(err)
+		return
+	}
+
+	lp.Lock()
+	changed := lp.maxDimHours == nil || *lp.maxDimHours != hours
+	lp.maxDimHours = &hours
+	lp.Unlock()
+
+	if changed {
+		lp.log.DEBUG.Printf("set max dim hours: %gh", hours)
+		lp.settings.SetFloat(keys.MaxDimHours, hours)
+		lp.triggerOptimizer()
+	}
+}
+
 // demandShiftable reports a heater that runs on its own when disabled and can be both boosted and
 // dimmed, so its demand can be moved in time. Fast mode leaves nothing to shift.
 func (lp *Loadpoint) demandShiftable() bool {

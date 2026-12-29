@@ -239,6 +239,10 @@ type API interface {
 	GetDemandFlexibility() float64
 	// SetDemandFlexibility sets the hours of heating demand the optimizer may shift
 	SetDemandFlexibility(hours float64)
+	// GetMaxDimHours returns the hours the optimizer may dim the heater at a time, 0 if never
+	GetMaxDimHours() float64
+	// SetMaxDimHours sets the hours the optimizer may dim the heater at a time
+	SetMaxDimHours(hours float64)
 
 	// GetSmartFeedInPriorityLimit return the smart feed-in limit
 	GetSmartFeedInPriorityLimit() *float64

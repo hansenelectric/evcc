@@ -118,6 +118,7 @@ type Loadpoint struct {
 	Priority          int            `mapstructure:"priority"`          // Priority
 	DemandPredictor   string         `mapstructure:"demandPredictor"`   // Heating demand predictor, empty: charger default
 	DemandFlexibility float64        `mapstructure:"demandFlexibility"` // Hours of heating demand the optimizer may shift, 0: disabled
+	MaxDimHours       *float64       `mapstructure:"maxDimHours"`       // Hours the optimizer may dim at a time, 0: never, unset: same as flexibility
 
 	// from yaml, deprecated
 	GuardDuration_ time.Duration `mapstructure:"guardduration"` // ignored, present for compatibility
@@ -137,6 +138,7 @@ type Loadpoint struct {
 	solarShare               float64  // share of min charging power that must be solar in pv mode (0..1)
 	predictor                string   // heating demand predictor ("daily"/"weekday"/"temperature"), empty: charger default
 	demandFlexibility        float64  // hours of heating demand the optimizer may shift, 0: disabled
+	maxDimHours              *float64 // hours the optimizer may dim at a time, 0: never, nil: same as demandFlexibility
 	smartFeedInPriorityLimit *float64 // prevent charging if feed-in cost is above this value
 	batteryBoost             int      // battery boost state
 	batteryBoostLimit        int      // battery boost soc limit (0-100, 100=disabled)
@@ -354,6 +356,13 @@ func NewLoadpointFromConfig(log *util.Logger, settings settings.Settings, collec
 	}
 	lp.demandFlexibility = lp.DemandFlexibility
 
+	if h := lp.MaxDimHours; h != nil {
+		if err := validateMaxDimHours(*h); err != nil {
+			return lp, err
+		}
+		lp.maxDimHours = h
+	}
+
 	// phase switching defaults based on charger capabilities
 	if !lp.hasPhaseSwitching() {
 		phases := lp.getChargerPhysicalPhases()
@@ -466,6 +475,9 @@ func (lp *Loadpoint) restoreSettings() {
 	}
 	if v, err := lp.settings.Float(keys.DemandFlexibility); err == nil && validateDemandFlexibility(v) == nil {
 		lp.demandFlexibility = v
+	}
+	if v, err := lp.settings.Float(keys.MaxDimHours); err == nil && validateMaxDimHours(v) == nil {
+		lp.maxDimHours = &v
 	}
 	if v, err := lp.settings.Float(keys.SmartFeedInPriorityLimit); err == nil {
 		lp.setSmartFeedInPriorityLimit(&v)

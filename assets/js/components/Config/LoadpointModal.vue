@@ -536,6 +536,20 @@
 									class="me-2"
 								/>
 							</FormRow>
+							<FormRow
+								id="loadpointMaxDimHours"
+								:label="$t('config.loadpoint.demandFlexibility.dimLabel')"
+								:help="$t('config.loadpoint.demandFlexibility.dimHelp')"
+							>
+								<PropertyField
+									id="loadpointMaxDimHours"
+									v-model="values.maxDimHours"
+									type="Float"
+									unit="h"
+									size="w-25 w-min-200"
+									class="me-2"
+								/>
+							</FormRow>
 						</div>
 
 						<div v-if="chargerIsHeating">

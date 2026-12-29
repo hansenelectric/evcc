@@ -689,6 +689,8 @@
       "vehiclesTitle": "Vehicles",
       "demandFlexibility": {
         "description": "Lets the optimizer plan when to boost or dim, based on prices and solar forecast. It only shows suggestions.",
+        "dimHelp": "Hours in a row, up to 12. 0: never dim, only boost.",
+        "dimLabel": "Dim at most",
         "help": "Hours the heat may be moved, up to 12. 0 disables it.",
         "label": "Flexibility",
         "title": "Flexible demand"

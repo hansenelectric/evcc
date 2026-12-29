@@ -689,6 +689,8 @@
       "vehiclesTitle": "Fahrzeuge",
       "demandFlexibility": {
         "description": "Der Optimizer plant anhand von Preisen und Solarprognose, wann verstärkt oder gedimmt geheizt werden soll. Es werden nur Vorschläge angezeigt.",
+        "dimHelp": "Stunden am Stück, maximal 12. 0: nie dimmen, nur verstärken.",
+        "dimLabel": "Höchstens dimmen",
         "help": "Stunden, um die Wärme verschoben werden darf, maximal 12. 0 deaktiviert die Funktion.",
         "label": "Flexibilität",
         "title": "Flexibler Bedarf"

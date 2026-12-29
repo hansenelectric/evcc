@@ -23,6 +23,54 @@ async function saveRelay(relayModal: Locator, chargerModal: Locator) {
 }
 
 test.describe("sgready relays", async () => {
+  test("limit dimming separately from boosting", async ({ page }) => {
+    await start();
+    await page.goto("/#/config");
+
+    const lpModal = page.getByTestId("loadpoint-modal");
+    const chargerModal = page.getByTestId("charger-modal");
+    const relayModal = page.getByTestId("subcharger-modal");
+
+    await newLoadpoint(page, "Heat pump", LoadpointType.Heating);
+    await lpModal.getByRole("button", { name: "Add heating device" }).click();
+    await expectModalVisible(chargerModal);
+    await chargerModal.getByLabel("Manufacturer").selectOption("SG Ready via relays");
+    await chargerModal.getByLabel("Boost relay").click();
+    await expectModalVisible(relayModal);
+    await relayModal.getByLabel("Manufacturer").selectOption("Demo switch");
+    await saveRelay(relayModal, chargerModal);
+    await chargerModal.getByRole("button", { name: "Validate & save" }).click();
+    await expectModalHidden(chargerModal);
+    await expectModalVisible(lpModal);
+    await finishLoadpoint(page);
+
+    const flexibility = lpModal.getByLabel("Flexibility");
+    const dim = lpModal.getByLabel("Dim at most");
+    const open = async () => {
+      await page.getByTestId("loadpoint").getByRole("button", { name: "edit" }).click();
+      await expectModalVisible(lpModal);
+    };
+    const save = async () => {
+      await lpModal.getByRole("button", { name: "Save" }).click();
+      await expectModalHidden(lpModal);
+    };
+
+    await open();
+    await flexibility.fill("3");
+    await dim.fill("0");
+    await save();
+
+    await restart();
+    await page.reload();
+    await open();
+    await expect(flexibility).toHaveValue("3");
+    await expect(dim).toHaveValue("0");
+    await dim.fill("2");
+    await save();
+    await open();
+    await expect(dim).toHaveValue("2");
+  });
+
   test("create, edit, remove relay and delete heater", async ({ page }) => {
     await start();
     await page.goto("/#/config");

@@ -608,6 +608,7 @@ export interface ConfigLoadpoint {
   minSoc?: number;
   demandPredictor?: DemandPredictor;
   demandFlexibility?: number;
+  maxDimHours?: number;
   circuit?: string;
   thresholds: {
     enable: LoadpointThreshold;
