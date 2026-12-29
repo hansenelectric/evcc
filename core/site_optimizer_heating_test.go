@@ -7,7 +7,9 @@ import (
 	"github.com/evcc-io/evcc/api"
 	"github.com/evcc-io/evcc/charger"
 	"github.com/evcc-io/evcc/core/loadpoint"
+	"github.com/evcc-io/evcc/core/metrics"
 	"github.com/evcc-io/evcc/core/settings"
+	"github.com/evcc-io/evcc/db"
 	"github.com/evcc-io/evcc/tariff"
 	"github.com/evcc-io/evcc/util"
 	optimizer "github.com/evcc-io/optimizer/client"
@@ -144,6 +146,33 @@ func TestPlanHeater(t *testing.T) {
 		}
 	})
 
+	t.Run("few and long boosts", func(t *testing.T) {
+		// many cheap quarter hours in a row of expensive ones
+		costs := lo.Times(96, func(i int) float64 { return lo.Ternary(i%8 == 0, 0.0008, 0.0015) })
+		for _, dim := range []float64{0, 3} {
+			plan, ok := planHeater(series(constant(100)), costs, costs, dt, 3, dim, 2000, heaterState{action: actionNormal}, now)
+			require.True(t, ok)
+
+			var starts int
+			for i, a := range plan.actions {
+				if a == actionBoost && (i == 0 || plan.actions[i-1] != actionBoost) {
+					starts++
+					if i+heaterMinSlots <= len(plan.actions) {
+						assert.Equal(t, actionBoost, plan.actions[i+heaterMinSlots-1], "slot %d", i)
+					}
+				}
+			}
+			assert.LessOrEqual(t, starts, 3)
+		}
+
+		// room for an hour
+		plan, ok := planHeater(series(constant(100)), price, price, dt, 5, 0, 2000, heaterState{action: actionNormal}, now)
+		require.True(t, ok)
+		first := lo.IndexOf(plan.actions, actionBoost)
+		require.GreaterOrEqual(t, first, 0)
+		assert.Equal(t, lo.RepeatBy(heaterBoostSlots, func(int) string { return actionBoost }), plan.actions[first:first+heaterBoostSlots])
+	})
+
 	t.Run("no boost from the battery", func(t *testing.T) {
 		// the battery covers the first half, but boosting would have to be paid at the grid price
 		costs := series(func(h float64) float64 { return lo.Ternary(h < 12, 0.0005, 0.0015) })
@@ -263,6 +292,51 @@ func TestHeaterPlanSummary(t *testing.T) {
 
 	plan.actions = []string{actionNormal, actionNormal, actionNormal, actionNormal}
 	assert.Equal(t, actionNormal, plan.summary(heaterSchedule(start, 4)))
+}
+
+func TestHeaterPlanHistory(t *testing.T) {
+	require.NoError(t, db.NewInstance("sqlite", ":memory:"))
+	require.NoError(t, db.Instance.AutoMigrate(new(metrics.HeaterPlanSlot)))
+
+	start := time.Now().Truncate(tariff.SlotDuration)
+	schedule := heaterSchedule(start, 2)
+	// started a third ago
+	schedule.timestamps[0] = start.Add(5 * time.Minute)
+	schedule.dt[0] = 600
+
+	plan := heaterPlan{
+		actions: []string{actionBoost, actionNormal},
+		demand:  []float64{100, 100},
+		energy:  []float64{200, 100},
+	}
+	require.NoError(t, metrics.PersistHeaterPlan(plan.history("db:1", "Heating", schedule)))
+	require.NoError(t, metrics.PersistHeaterPlan(plan.history("db:2", "Hot water", schedule)))
+
+	// a later plan replaces the slots
+	plan.actions[1] = actionDim
+	require.NoError(t, metrics.PersistHeaterPlan(plan.history("db:1", "Heating", schedule)))
+
+	res, err := metrics.QueryHeaterPlans(start, start.Add(time.Hour))
+	require.NoError(t, err)
+	require.Len(t, res, 4)
+	assert.Equal(t, "db:1", res[0].Name)
+	assert.True(t, start.Equal(res[0].Start))
+	assert.Equal(t, actionBoost, res[0].Action)
+	assert.InDelta(t, 300, res[0].Energy, 1e-6, "full slot")
+	assert.Equal(t, actionDim, res[2].Action)
+	assert.Equal(t, actionNormal, res[3].Action)
+
+	res, err = metrics.QueryHeaterPlans(start.Add(-time.Hour), start)
+	require.NoError(t, err)
+	assert.Empty(t, res)
+
+	// outdated slots are removed
+	old := plan.history("db:3", "Old", heaterSchedule(start.AddDate(0, -6, 0), 1))
+	require.NoError(t, metrics.PersistHeaterPlan(old))
+	require.NoError(t, metrics.PersistHeaterPlan(plan.history("db:1", "Heating", schedule)))
+	res, err = metrics.QueryHeaterPlans(time.Time{}, start)
+	require.NoError(t, err)
+	assert.Empty(t, res)
 }
 
 func TestHeaterState(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/evcc-io/evcc/core/loadpoint"
+	"github.com/evcc-io/evcc/core/metrics"
 	"github.com/evcc-io/evcc/core/types"
 	"github.com/evcc-io/evcc/tariff"
 	"github.com/samber/lo"
@@ -28,8 +29,10 @@ const (
 	// heaterStates is the resolution of the shifted heat
 	heaterStates = 48
 
-	// heaterMinSlots is the number of slots boosting or dimming lasts at least
-	heaterMinSlots = 2
+	// heaterMinSlots is the number of slots boosting or dimming lasts at least, boosting lasts up to
+	// heaterBoostSlots if there is room for the heat
+	heaterMinSlots   = 2
+	heaterBoostSlots = 4
 
 	// heaterRestSlots is the number of slots of normal operation before the next boost or dim
 	heaterRestSlots = 4
@@ -37,6 +40,8 @@ const (
 	// costs of changing the action and of an active slot as share of the mean hourly heating cost,
 	// they keep the plan from chasing small savings and end an action that no longer has an effect
 	heaterSwitchShare = 0.05
+	// a boost usually starts the compressor, frequent starts wear it
+	heaterStartShare  = 0.4
 	heaterActiveShare = 0.01
 )
 
@@ -177,6 +182,10 @@ func planHeater(demand, costs, boostCosts []float64, dt []int, hours, dimHours, 
 		max(int(dimHours*slotsPerHour), heaterMinSlots),
 	}
 
+	// a boost lasts as long as there is room for its heat, up to heaterBoostSlots
+	room := (high - low) / (heatShiftEfficiency * (maxPower - mean) / slotsPerHour)
+	minSlots := []int{0, min(max(int(room), heaterMinSlots), heaterBoostSlots, maxSlots[1]), heaterMinSlots}
+
 	hourly := mean * lo.SumBy(costs, math.Abs) / float64(slots)
 	step := (high - low) / heaterStates
 
@@ -185,6 +194,9 @@ func planHeater(demand, costs, boostCosts []float64, dt []int, hours, dimHours, 
 		var res float64
 		if next != prev {
 			res += heaterSwitchShare * hourly
+			if next == actionBoost {
+				res += heaterStartShare * hourly
+			}
 		}
 		if next != actionNormal {
 			res += heaterActiveShare * hourly * float64(dt[t]) / 3600
@@ -216,6 +228,8 @@ func planHeater(demand, costs, boostCosts []float64, dt []int, hours, dimHours, 
 	// allowed reports if the action may follow the running one
 	allowed := func(t int, offset float64, action, run, next int) bool {
 		switch {
+		case next == action && run < minSlots[action]:
+			return true
 		case !effective(t, offset, heaterActions[next]):
 			return false
 		case next == action:
@@ -223,9 +237,9 @@ func planHeater(demand, costs, boostCosts []float64, dt []int, hours, dimHours, 
 		case heaterActions[action] == actionNormal:
 			return run >= heaterRestSlots
 		case heaterActions[next] == actionNormal:
-			return run >= heaterMinSlots || !effective(t, offset, heaterActions[action])
+			return run >= minSlots[action]
 		default:
-			return run >= heaterMinSlots
+			return run >= minSlots[action]
 		}
 	}
 
@@ -361,8 +375,27 @@ func (p heaterPlan) suggestion(schedule optimizerSchedule, slot int) types.Sugge
 	return s
 }
 
-// summary lists the planned periods and their consumption compared to the forecast demand. The log is
-// the only record of past plans, it allows comparing them with what the heater did.
+// history returns the slots of the plan for the database. The first slot has already started and is
+// scaled to its full duration.
+func (p heaterPlan) history(name, title string, schedule optimizerSchedule) []metrics.HeaterPlanSlot {
+	return lo.Times(min(schedule.len(), len(p.actions)), func(i int) metrics.HeaterPlanSlot {
+		scale := 1.0
+		if d := schedule.duration(i); d > 0 {
+			scale = float64(tariff.SlotDuration) / float64(d)
+		}
+
+		return metrics.HeaterPlanSlot{
+			Name:   name,
+			Title:  title,
+			Start:  schedule.timestamps[i].Truncate(tariff.SlotDuration),
+			Action: p.actions[i],
+			Energy: p.energy[i] * scale,
+			Demand: p.demand[i] * scale,
+		}
+	})
+}
+
+// summary lists the planned periods and their consumption compared to the forecast demand
 func (p heaterPlan) summary(schedule optimizerSchedule) string {
 	var res []string
 
@@ -431,7 +464,10 @@ func (site *Site) heaterPlans(solve optimizerSolve, now time.Time) map[int]heate
 		demand := lo.Map(d.Values, func(v float32, _ int) float64 { return float64(v) })
 		if plan, ok := planHeater(demand, costs, boostCosts, solve.req.TimeSeries.Dt, lp.GetDemandFlexibility(), lp.GetMaxDimHours(), lp.heaterMaxPower(now), site.heaterState(id, now), now); ok {
 			res[id] = plan
-			lp.log.INFO.Printf("heater plan: %s", plan.summary(solve.schedule))
+			lp.log.DEBUG.Printf("heater plan: %s", plan.summary(solve.schedule))
+			if err := metrics.PersistHeaterPlan(plan.history(lp.GetChargerRef(), lp.GetTitle(), solve.schedule)); err != nil {
+				lp.log.ERROR.Printf("heater plan: %v", err)
+			}
 		}
 	}
 

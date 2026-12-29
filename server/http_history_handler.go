@@ -139,6 +139,21 @@ func tariffHistoryHandler(w http.ResponseWriter, r *http.Request) {
 	jsonWrite(w, res)
 }
 
+// heaterPlanHistoryHandler returns what the optimizer planned for the heaters
+func heaterPlanHistoryHandler(w http.ResponseWriter, r *http.Request) {
+	from, to, ok := historyRange(w, r)
+	if !ok {
+		return
+	}
+	res, err := metrics.QueryHeaterPlans(from, to)
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	jsonWrite(w, res)
+}
+
 // historyFilename returns history-energy-YYYY-MM-DD / -YYYY-MM / -YYYY
 // for day/month/year aggregates.
 func historyFilename(from time.Time, aggregate string) string {

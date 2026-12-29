@@ -1807,6 +1807,45 @@ paths:
           description: Invalid parameters or database offline
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /history/heaterplans:
+    get:
+      operationId: getHeaterPlanHistory
+      summary: Heater plan history
+      description: "Returns what the optimizer planned last for the heaters in each 15 minute slot, future slots included. Kept for 90 days."
+      tags:
+        - experimental
+      parameters:
+        - $ref: "#/components/parameters/historyFrom"
+        - $ref: "#/components/parameters/historyTo"
+      responses:
+        "200":
+          description: Planned slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      description: Charger reference
+                    start:
+                      type: string
+                      format: date-time
+                    title:
+                      type: string
+                    action:
+                      type: string
+                      enum: [boost, normal, dim]
+                    energy:
+                      type: number
+                      description: Planned consumption in Wh
+                    demand:
+                      type: number
+                      description: Forecast demand in Wh
+        "400":
+          description: Invalid parameters or database offline
   /history/energy:
     get:
       operationId: getEnergyHistory
