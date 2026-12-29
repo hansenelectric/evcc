@@ -1,10 +1,11 @@
 <template>
 	<div data-testid="offline-indicator" :aria-hidden="!visible">
-		<div v-if="offline || starting" class="modal-backdrop" />
+		<RestartScreen :phase="restartPhase" />
+		<div v-if="offline && !restartPhase" class="modal-backdrop" />
 		<div
 			class="fixed-bottom alert d-flex justify-content-center align-items-center mb-0 rounded-0 p-2"
 			:class="{
-				visible: visible,
+				visible: visible && !restartPhase,
 				'alert-danger': showError,
 				'alert-secondary': !showError,
 				'alert--bottomtabs': !blocking,
@@ -12,12 +13,8 @@
 			role="alert"
 			data-testid="bottom-banner"
 		>
-			<div v-if="restarting" class="d-flex align-items-center">
-				<RestartButton restarting @restart="restart" />
-				{{ $t("offline.restarting") }}
-			</div>
 			<div
-				v-else-if="restartNeeded"
+				v-if="restartNeeded"
 				class="d-flex align-items-center"
 				data-testid="restart-needed"
 			>
@@ -27,14 +24,6 @@
 			<div v-else-if="offline" class="d-flex align-items-center">
 				<CloudOffline class="m-2" />
 				{{ $t("offline.message") }}
-			</div>
-			<div v-else-if="starting" class="d-flex align-items-center">
-				<span
-					class="spinner-border spinner-border-sm m-1 me-2"
-					role="status"
-					aria-hidden="true"
-				></span>
-				{{ $t("offline.starting") }}
 			</div>
 			<div
 				v-else-if="showError"
@@ -83,6 +72,7 @@ import { defineComponent, type PropType } from "vue";
 import "@h2d2/shopicons/es/regular/car1";
 import CloudOffline from "../MaterialIcon/CloudOffline.vue";
 import RestartButton from "./RestartButton.vue";
+import RestartScreen, { type RestartPhase } from "./RestartScreen.vue";
 import restart, { performRestart, restartComplete } from "@/restart";
 import deepEqual from "@/utils/deepEqual";
 import type { FatalError } from "@/types/evcc";
@@ -92,6 +82,7 @@ export default defineComponent({
 	components: {
 		CloudOffline,
 		RestartButton,
+		RestartScreen,
 	},
 	props: {
 		offline: Boolean,
@@ -110,6 +101,14 @@ export default defineComponent({
 		},
 		starting() {
 			return this.startupCompleted === false;
+		},
+		restartPhase(): RestartPhase | undefined {
+			if (this.offline) {
+				if (restart.updating) return "updating";
+				return this.restarting ? "restarting" : undefined;
+			}
+			if (this.starting) return "starting";
+			return this.restarting ? "stopping" : undefined;
 		},
 		blocking() {
 			return this.offline || this.starting || this.restarting;

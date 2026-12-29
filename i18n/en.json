@@ -2093,8 +2093,15 @@
     "message": "Not connected to a server.",
     "restart": "Restart",
     "restartNeeded": "Required to apply changes.",
-    "restarting": "Server will be back in a moment.",
-    "starting": "Starting server..."
+    "restartTitle": "Restarting",
+    "slow": "This is taking longer than usual.",
+    "step": {
+      "stopping": "Stopping evcc",
+      "updating": "Installing the new version",
+      "restarting": "Waiting for evcc to come back",
+      "starting": "Connecting your devices"
+    },
+    "updateTitle": "Installing the update"
   },
   "passwordModal": {
     "empty": "Password should not be empty",

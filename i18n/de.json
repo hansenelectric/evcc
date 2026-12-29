@@ -2023,8 +2023,15 @@
     "message": "Keine Verbindung zum Server.",
     "restart": "Neustart",
     "restartNeeded": "Erforderlich, um Änderungen zu übernehmen.",
-    "restarting": "Server ist gleich wieder verfügbar.",
-    "starting": "Server wird gestartet..."
+    "restartTitle": "Neustart",
+    "slow": "Es dauert länger als gewöhnlich.",
+    "step": {
+      "stopping": "evcc wird beendet",
+      "updating": "Neue Version wird installiert",
+      "restarting": "Warten, bis evcc wieder da ist",
+      "starting": "Geräte werden verbunden"
+    },
+    "updateTitle": "Update wird installiert"
   },
   "onboarding": {
     "another": "Weitere hinzufügen",

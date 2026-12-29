@@ -1945,8 +1945,15 @@
     "message": "Ikke forbundet til en server.",
     "restart": "Genstart",
     "restartNeeded": "Påkrævet for at anvende ændringer.",
-    "restarting": "Serveren kommer tilbage om et øjeblik.",
-    "starting": "Starter server..."
+    "restartTitle": "Genstarter",
+    "slow": "Det tager længere tid end normalt.",
+    "step": {
+      "stopping": "Stopper evcc",
+      "updating": "Installerer den nye version",
+      "restarting": "Venter på, at evcc kommer tilbage",
+      "starting": "Forbinder dine enheder"
+    },
+    "updateTitle": "Installerer opdateringen"
   },
   "onboarding": {
     "another": "Tilføj endnu en",

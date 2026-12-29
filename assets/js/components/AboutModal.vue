@@ -151,6 +151,7 @@ import BrandLogo from "./BrandLogo.vue";
 import Badge from "./Helper/Badge.vue";
 import api from "@/api";
 import settings from "@/settings";
+import { showUpdating } from "@/restart";
 import { extractHostname } from "@/utils/extractDomain";
 import { isDevelopment, isNightly, getReleaseName, isNewVersionAvailable } from "@/utils/version";
 import { defineComponent } from "vue";
@@ -229,6 +230,7 @@ export default defineComponent({
 				await api.post("update");
 				this.updateStatus = this.$t("footer.version.modalUpdateStatusStart");
 				this.updateStarted = true;
+				showUpdating();
 			} catch (e) {
 				this.updateStatus = `${this.$t("footer.version.modalUpdateStatusStart")} ${e}`;
 			}

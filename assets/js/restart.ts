@@ -4,6 +4,7 @@ import api from "./api";
 const restart = reactive({
   restartNeeded: false,
   restarting: false,
+  updating: false,
   navigateHomeAfterRestart: false,
 });
 
@@ -24,6 +25,12 @@ export async function performRestart() {
 export function restartComplete() {
   restart.restarting = false;
   restart.restartNeeded = false;
+  restart.updating = false;
+}
+
+// the server restarts by itself once the update is installed
+export function showUpdating() {
+  restart.updating = true;
 }
 
 export function showRestarting() {
