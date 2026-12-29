@@ -66,7 +66,7 @@ func (r *Repo) ReleaseNotes(from string) (rendered string, err error) {
 	defer cancel()
 
 	var fromVersion *version.Version
-	if fromVersion, err = version.NewVersion(from); err != nil {
+	if fromVersion, err = parseVersion(from); err != nil {
 		return
 	}
 
@@ -80,7 +80,7 @@ func (r *Repo) ReleaseNotes(from string) (rendered string, err error) {
 		tag := *rel.TagName
 
 		var ver *version.Version
-		if ver, err = version.NewVersion(tag); err != nil {
+		if ver, err = parseVersion(tag); err != nil {
 			return
 		}
 

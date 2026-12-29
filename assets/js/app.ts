@@ -7,7 +7,6 @@ import App from "./views/App.vue";
 import setupRouter from "./router.ts";
 import setupI18n from "./i18n.ts";
 import tooltip from "./directives/tooltip.ts";
-import { updateCssColors } from "./colors";
 import { watchThemeChanges } from "./theme.ts";
 import { applyUrlSettings } from "./urlSettings.ts";
 import { appDetection, sendToApp } from "./utils/native";
@@ -144,7 +143,5 @@ if (window.evcc?.customCss) {
   const link = document.createElement("link");
   link.href = `./custom.css`;
   link.rel = "stylesheet";
-  // charts read css colors via js, refresh once the overrides apply
-  link.onload = updateCssColors;
   document.head.appendChild(link);
 }

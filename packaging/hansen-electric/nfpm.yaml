@@ -32,14 +32,10 @@ contents:
       mode: 0755
   - src: ./packaging/hansen-electric/zz-hansen-electric.conf
     dst: /lib/systemd/system/evcc.service.d/zz-hansen-electric.conf
-  - src: ./packaging/hansen-electric/theme.css
-    dst: /usr/share/evcc-brand/theme.css
   - src: ./packaging/hansen-electric/logo-light.svg
     dst: /usr/share/evcc-brand/logo-light.svg
   - src: ./packaging/hansen-electric/logo-dark.svg
     dst: /usr/share/evcc-brand/logo-dark.svg
-  - src: ./packaging/hansen-electric/icon.png
-    dst: /usr/share/evcc-brand/icon.png
   - src: ./LICENSE
     dst: /usr/share/doc/evcc/copyright
 

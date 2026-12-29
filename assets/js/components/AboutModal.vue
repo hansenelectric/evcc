@@ -234,7 +234,9 @@ export default defineComponent({
 			}
 		},
 		releaseNotesUrl(version?: string) {
-			return `${RELEASE_REPO}/releases/tag/${version}`;
+			// first release with a letter, see hansen-electric.yml
+			const tag = version === "0.321.1.A" ? "0.321.1.3-HE" : version;
+			return `${RELEASE_REPO}/releases/tag/${tag}`;
 		},
 		acknowledge() {
 			if (!this.newVersionAvailable) return;

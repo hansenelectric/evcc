@@ -7,7 +7,6 @@ import (
 	"github.com/evcc-io/evcc/util"
 	"github.com/google/go-github/v32/github"
 	"github.com/gorilla/mux"
-	"github.com/hashicorp/go-version"
 )
 
 type webServer interface {
@@ -54,12 +53,12 @@ func (u *watch) findReleaseUpdate(installed string) (*github.RepositoryRelease, 
 		return nil, errors.New("untagged release")
 	}
 
-	v1, err := version.NewVersion(installed)
+	v1, err := parseVersion(installed)
 	if err != nil {
 		return nil, err
 	}
 
-	v2, err := version.NewVersion(*rel.TagName)
+	v2, err := parseVersion(*rel.TagName)
 	if err != nil {
 		return nil, err
 	}
