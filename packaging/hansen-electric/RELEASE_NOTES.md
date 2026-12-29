@@ -1,6 +1,6 @@
 Better suggestions and limits for heat pumps.
 
-- The boost and dim suggestions only dim when heat is expected to be needed, and last at least 30 minutes. They still change nothing on the heat pump.
+- The boost and dim suggestions only dim when heat is expected to be needed, and last from 30 minutes up to the hours set as flexibility. They still change nothing on the heat pump.
 - The heat pump cards show the temperature the heat pump is currently aiming for as the limit (NIBE F-series).
 
 Suggestions require a sponsor token and the experimental optimizer.

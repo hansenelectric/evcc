@@ -29,6 +29,9 @@ const (
 	// heaterMinSlots is the number of slots boosting or dimming lasts at least
 	heaterMinSlots = 2
 
+	// heaterRestSlots is the number of slots of normal operation before the next boost or dim
+	heaterRestSlots = 4
+
 	// costs of changing the action and of an active slot as share of the mean hourly heating cost,
 	// they keep the plan from chasing small savings and end an action that no longer has an effect
 	heaterSwitchShare = 0.05
@@ -44,6 +47,7 @@ type heaterPlan struct {
 	energy  []float64 // planned consumption (Wh)
 	offset  []float64 // heat in advance at the end of the slot (Wh), negative if postponed
 	initial float64   // heat in advance at the start of the plan (Wh)
+	since   time.Time // when the action of the first slot started
 }
 
 // marginalCosts returns the cost of consuming another Wh in each slot of the solved plan
@@ -104,9 +108,11 @@ func marginalCosts(solve optimizerSolve) []float64 {
 }
 
 // planHeater finds the cheapest sequence of boosting, normal operation and dimming. Up to half of the
-// mean demand of the given hours may be heated in advance or postponed. Dimming can not save more than
-// the demand of a slot, boosting is limited by maxPower (W). The plan does not end with postponed heat.
-func planHeater(demand, costs []float64, dt []int, hours, maxPower, offset float64, active string) (heaterPlan, bool) {
+// mean demand of the given hours may be heated in advance or postponed. Boosting and dimming end when
+// that is used up, and after the given hours at the latest: the heater would not stop by itself.
+// Dimming can not save more than the demand of a slot, boosting is limited by maxPower (W). The plan
+// does not end with postponed heat.
+func planHeater(demand, costs []float64, dt []int, hours, maxPower float64, state heaterState, now time.Time) (heaterPlan, bool) {
 	slots := len(demand)
 	if slots == 0 || len(costs) != slots || len(dt) != slots {
 		return heaterPlan{}, false
@@ -117,7 +123,7 @@ func planHeater(demand, costs []float64, dt []int, hours, maxPower, offset float
 	if limit <= 0 || maxPower <= mean {
 		return heaterPlan{}, false
 	}
-	offset = min(max(offset, -limit), limit)
+	offset := min(max(state.offset, -limit), limit)
 
 	// apply returns the resulting offset and consumption
 	apply := func(t int, offset float64, action string) (float64, float64) {
@@ -134,6 +140,20 @@ func planHeater(demand, costs []float64, dt []int, hours, maxPower, offset float
 		}
 	}
 
+	// effective reports if at least half of the slot's shift fits
+	effective := func(t int, offset float64, action string) bool {
+		switch action {
+		case actionBoost:
+			return limit-offset >= heatShiftEfficiency*max(maxPower*float64(dt[t])/3600-demand[t], 0)/2
+		case actionDim:
+			return offset+limit >= demand[t]/2
+		default:
+			return true
+		}
+	}
+
+	maxSlots := max(int(hours*slotsPerHour), heaterMinSlots)
+
 	hourly := mean * lo.SumBy(costs, math.Abs) / float64(slots)
 	step := 2 * limit / heaterStates
 
@@ -149,18 +169,37 @@ func planHeater(demand, costs []float64, dt []int, hours, maxPower, offset float
 		return res
 	}
 
-	type state struct{ offset, action, run int }
-	index := func(s state) int { return (s.offset*len(heaterActions)+s.action)*heaterMinSlots + s.run - 1 }
+	// running slots are counted up to where they no longer matter
+	maxRun := max(maxSlots, heaterRestSlots)
+
+	type node struct{ offset, action, run int }
+	index := func(s node) int { return (s.offset*len(heaterActions)+s.action)*maxRun + s.run - 1 }
 
 	// cheapest action for the remaining slots given the offset, previous action and its running slots
-	size := (heaterStates + 1) * len(heaterActions) * heaterMinSlots
+	size := (heaterStates + 1) * len(heaterActions) * maxRun
 	future := make([][]float64, slots+1)
 	future[slots] = make([]float64, size)
 	for o := range heaterStates / 2 {
 		for a := range heaterActions {
-			for r := 1; r <= heaterMinSlots; r++ {
-				future[slots][index(state{o, a, r})] = math.Inf(1)
+			for r := 1; r <= maxRun; r++ {
+				future[slots][index(node{o, a, r})] = math.Inf(1)
 			}
+		}
+	}
+
+	// allowed reports if the action may follow the running one
+	allowed := func(t int, offset float64, action, run, next int) bool {
+		switch {
+		case !effective(t, offset, heaterActions[next]):
+			return false
+		case next == action:
+			return heaterActions[action] == actionNormal || run < maxSlots
+		case heaterActions[action] == actionNormal:
+			return run >= heaterRestSlots
+		case heaterActions[next] == actionNormal:
+			return run >= heaterMinSlots || !effective(t, offset, heaterActions[action])
+		default:
+			return run >= heaterMinSlots
 		}
 	}
 
@@ -169,7 +208,7 @@ func planHeater(demand, costs []float64, dt []int, hours, maxPower, offset float
 		next, cost := 0, math.Inf(1)
 
 		for a, name := range heaterActions {
-			if a != action && heaterActions[action] != actionNormal && run < heaterMinSlots {
+			if !allowed(t, offset, action, run, a) {
 				continue
 			}
 
@@ -178,16 +217,16 @@ func planHeater(demand, costs []float64, dt []int, hours, maxPower, offset float
 
 			r := 1
 			if a == action {
-				r = min(run+1, heaterMinSlots)
+				r = min(run+1, maxRun)
 			}
 
 			// interpolate between the neighbouring states
 			pos := min(max((res+limit)/step, 0), heaterStates)
 			low := int(pos)
 			if frac := pos - float64(low); frac > 1e-6 {
-				c += (1-frac)*future[t+1][index(state{low, a, r})] + frac*future[t+1][index(state{low + 1, a, r})]
+				c += (1-frac)*future[t+1][index(node{low, a, r})] + frac*future[t+1][index(node{low + 1, a, r})]
 			} else {
-				c += future[t+1][index(state{low, a, r})]
+				c += future[t+1][index(node{low, a, r})]
 			}
 
 			if c < cost {
@@ -202,20 +241,24 @@ func planHeater(demand, costs []float64, dt []int, hours, maxPower, offset float
 		future[t] = make([]float64, size)
 		for o := range heaterStates + 1 {
 			for a := range heaterActions {
-				for r := 1; r <= heaterMinSlots; r++ {
-					_, future[t][index(state{o, a, r})] = best(t, float64(o)*step-limit, a, r)
+				for r := 1; r <= maxRun; r++ {
+					_, future[t][index(node{o, a, r})] = best(t, float64(o)*step-limit, a, r)
 				}
 			}
 		}
 	}
 
-	plan := heaterPlan{demand: demand, initial: offset}
+	action := max(slices.Index(heaterActions, state.action), 0)
+	run := min(max(int(now.Sub(state.since).Round(tariff.SlotDuration)/tariff.SlotDuration), 1), maxRun)
 
-	action, run := max(slices.Index(heaterActions, active), 0), heaterMinSlots
+	plan := heaterPlan{demand: demand, initial: offset, since: now}
 	for t := range slots {
 		next, _ := best(t, offset, action, run)
 		if next == action {
-			run = min(run+1, heaterMinSlots)
+			if t == 0 {
+				plan.since = state.since
+			}
+			run = min(run+1, maxRun)
 		} else {
 			action, run = next, 1
 		}
@@ -231,11 +274,18 @@ func planHeater(demand, costs []float64, dt []int, hours, maxPower, offset float
 	return plan, true
 }
 
-// at returns the planned action and the heat in advance (Wh) at the given time
-func (p heaterPlan) at(schedule optimizerSchedule, now time.Time) (string, float64) {
+// heaterState is the state of a heater that follows its plan
+type heaterState struct {
+	action string
+	since  time.Time // start of the action, zero if long ago
+	offset float64   // heat in advance (Wh)
+}
+
+// at returns the planned state at the given time
+func (p heaterPlan) at(schedule optimizerSchedule, now time.Time) heaterState {
 	slot := schedule.activeSlot(now)
 	if slot < 0 || slot >= len(p.actions) {
-		return actionNormal, 0
+		return heaterState{action: actionNormal}
 	}
 
 	start := p.initial
@@ -245,7 +295,19 @@ func (p heaterPlan) at(schedule optimizerSchedule, now time.Time) (string, float
 
 	elapsed := min(max(float64(now.Sub(schedule.timestamps[slot]))/float64(schedule.duration(slot)), 0), 1)
 
-	return p.actions[slot], start + elapsed*(p.offset[slot]-start)
+	since := p.since
+	for i := slot; i > 0; i-- {
+		if p.actions[i] != p.actions[i-1] {
+			since = schedule.timestamps[i]
+			break
+		}
+	}
+
+	return heaterState{
+		action: p.actions[slot],
+		since:  since,
+		offset: start + elapsed*(p.offset[slot]-start),
+	}
 }
 
 // suggestion returns the heater's operating mode for the active slot and its next change
@@ -273,15 +335,15 @@ func (p heaterPlan) suggestion(schedule optimizerSchedule, slot int) types.Sugge
 	return s
 }
 
-// heaterState returns the action and heat in advance (Wh) as of now, assuming that the heater followed
-// the last plan. Without a recent plan the heater is neutral.
-func (site *Site) heaterState(id int, now time.Time) (string, float64) {
+// heaterState returns the state as of now, assuming that the heater followed the last plan.
+// Without a recent plan the heater is neutral.
+func (site *Site) heaterState(id int, now time.Time) heaterState {
 	site.RLock()
 	last := site.optimizer.lastSolve
 	site.RUnlock()
 
 	if last == nil || now.Sub(last.completed) > 2*tariff.SlotDuration {
-		return actionNormal, 0
+		return heaterState{action: actionNormal}
 	}
 
 	return last.heaters[id].at(last.schedule, now)
@@ -314,9 +376,7 @@ func (site *Site) heaterPlans(solve optimizerSolve, now time.Time) map[int]heate
 
 		lp := site.loadpoints[id]
 		demand := lo.Map(d.Values, func(v float32, _ int) float64 { return float64(v) })
-		action, offset := site.heaterState(id, now)
-
-		if plan, ok := planHeater(demand, costs, solve.req.TimeSeries.Dt, lp.GetDemandFlexibility(), lp.heaterMaxPower(now), offset, action); ok {
+		if plan, ok := planHeater(demand, costs, solve.req.TimeSeries.Dt, lp.GetDemandFlexibility(), lp.heaterMaxPower(now), site.heaterState(id, now), now); ok {
 			res[id] = plan
 		}
 	}

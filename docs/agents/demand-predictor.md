@@ -129,7 +129,7 @@ The optimizer therefore sees a home load that already includes all active heatin
 A `Continuous` heater with `api.Dimmer` and a `demandFlexibility` above 0 hours gets a boost and dim plan (`core/site_optimizer_heating.go`). Its demand stays a fixed load in the optimizer request. The plan is computed from the result:
 
 1. `marginalCosts` derives what another Wh costs in each slot: the import price, the lost feed-in revenue, or the value of the home battery energy that would cover it.
-2. `planHeater` picks boost, normal or dim per slot by dynamic programming. Dimming can only postpone the demand forecast for a slot, boosting is bounded by the highest measured slot, and the shifted heat stays within mean demand × hours. Boosted heat loses `1 - heatShiftEfficiency`, every change costs a small amount and an action lasts at least two slots.
+2. `planHeater` picks boost, normal or dim per slot by dynamic programming. Dimming can only postpone the demand forecast for a slot, boosting is bounded by the highest measured slot, and the shifted heat stays within mean demand × hours. Boosted heat loses `1 - heatShiftEfficiency`, every change costs a small amount and an action lasts at least two slots. It ends once the heat that may be shifted is used up, and after `demandFlexibility` hours at the latest, followed by an hour of normal operation or the opposite action.
 
 The result is a `boost`/`normal`/`dim` suggestion with the next change. Nothing is controlled. The state carries over from the previous plan as if it had been followed. There is no plan while the optimizer controls the site: heat that is going to be shifted must enter the battery and vehicle plan first.
 
