@@ -17,7 +17,10 @@ func Run(log *util.Logger, httpd webServer, auth mux.MiddlewareFunc, outChan cha
 		log:     log,
 		outChan: outChan,
 		repo:    NewRepo(log, owner, repository),
+		checkC:  make(chan struct{}, 1),
 	}
+
+	httpd.Router().Methods(http.MethodPost).Path("/api/update/check").HandlerFunc(u.checkHandler)
 
 	if aptUpdaterEnabled() {
 		apt := &aptUpdater{watch: u, interval: time.Second}

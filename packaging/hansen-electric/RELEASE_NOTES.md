@@ -1,8 +1,5 @@
-Fewer and longer boosts for heat pumps.
+Finds updates without a restart.
 
-- The suggestions avoid extra compressor starts: fewer boosts, and up to an hour long if there is room for the heat.
-- evcc keeps its boost and dim suggestions for 90 days, so they can be compared with what the heat pump did.
-
-Suggestions require a sponsor token and the experimental optimizer. They still change nothing on the heat pump.
+- evcc looks for new versions every hour instead of every 6 hours, and right away when you open About.
 
 Based on the evcc development version of 27 December 2026. evcc is made by the [evcc community](https://evcc.io), MIT license.

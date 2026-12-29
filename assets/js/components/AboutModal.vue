@@ -1,5 +1,5 @@
 <template>
-	<GenericModal id="aboutModal" @opened="acknowledge">
+	<GenericModal id="aboutModal" @opened="opened">
 		<template #title>
 			<a :href="websiteUrl" target="_blank" rel="noopener noreferrer">
 				<BrandLogo :custom-logo="customLogo" :custom-brand="customBrand" />
@@ -239,6 +239,19 @@ export default defineComponent({
 			// first release with a letter, see hansen-electric.yml
 			const tag = version === "0.321.1.A" ? "0.321.1.3-HE" : version;
 			return `${RELEASE_REPO}/releases/tag/${tag}`;
+		},
+		opened() {
+			this.acknowledge();
+			this.checkForUpdate();
+		},
+		async checkForUpdate() {
+			if (this.development || this.nightly) return;
+			try {
+				// a new version arrives via websocket
+				await api.post("update/check", undefined, { validateStatus: () => true });
+			} catch (e) {
+				console.warn("update check failed", e);
+			}
 		},
 		acknowledge() {
 			if (!this.newVersionAvailable) return;
