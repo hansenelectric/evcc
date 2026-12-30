@@ -15,7 +15,8 @@ export function getReleaseName(version: string): string {
 
 export function getShortVersion(version: string): string {
   if (isDevelopment(version)) return "dev build";
-  return `v${version}`;
+  // Hansen Electric versions are dates: 2026.12.01
+  return /^\d{4}\./.test(version) ? version : `v${version}`;
 }
 
 export function isNewVersionAvailable(installed?: string, available?: string): boolean {

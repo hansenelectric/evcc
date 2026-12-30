@@ -40,6 +40,7 @@ describe("getShortVersion", () => {
     expect(getShortVersion(DEV)).toBe("dev build");
     expect(getShortVersion(NIGHTLY)).toBe("v0.304.0-dev.1712345678");
     expect(getShortVersion(STABLE)).toBe("v0.303.1");
+    expect(getShortVersion("2026.12.01")).toBe("2026.12.01");
   });
 });
 

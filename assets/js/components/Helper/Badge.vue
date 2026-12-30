@@ -7,7 +7,7 @@
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
 
-type Variant = "success" | "muted";
+type Variant = "success" | "muted" | "edition";
 
 export default defineComponent({
 	name: "Badge",
@@ -26,6 +26,10 @@ export default defineComponent({
 .badge--success {
 	background: var(--evcc-green);
 	color: var(--evcc-darkest-green);
+}
+.badge--edition {
+	background: #53a9ff;
+	color: #151515;
 }
 .badge--muted {
 	background: var(--evcc-gray-10);

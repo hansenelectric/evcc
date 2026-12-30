@@ -37,13 +37,14 @@
 							<div class="d-flex flex-wrap column-gap-2 align-items-baseline">
 								<a
 									class="text-nowrap"
+									:class="{ 'edition-link': evccVersion }"
 									:href="nightly ? githubCommitUrl : releaseNotesUrl(installed)"
 									target="_blank"
 									rel="noopener noreferrer"
 								>
-									v{{ installed }}
+									{{ shortVersion }}
 								</a>
-								<Badge v-if="newVersionAvailable">
+								<Badge v-if="newVersionAvailable" variant="edition">
 									{{ $t("footer.version.availableLong") }}
 								</Badge>
 								<Badge v-else-if="!nightly" variant="muted">
@@ -142,7 +143,12 @@
 			<!-- update actions -->
 			<template v-if="newVersionAvailable">
 				<div class="d-flex justify-content-end mt-3">
-					<button v-if="hasUpdater" type="button" class="btn btn-primary" @click="update">
+					<button
+						v-if="hasUpdater"
+						type="button"
+						class="btn btn-primary edition-button"
+						@click="update"
+					>
 						{{ $t("footer.version.modalUpdateNow") }}
 					</button>
 					<a
@@ -206,7 +212,13 @@ import api from "@/api";
 import settings from "@/settings";
 import { showUpdating } from "@/restart";
 import { extractHostname } from "@/utils/extractDomain";
-import { isDevelopment, isNightly, getReleaseName, isNewVersionAvailable } from "@/utils/version";
+import {
+	isDevelopment,
+	isNightly,
+	getReleaseName,
+	getShortVersion,
+	isNewVersionAvailable,
+} from "@/utils/version";
 import { defineComponent } from "vue";
 
 const GITHUB_REPO = "https://github.com/evcc-io/evcc";
@@ -245,6 +257,9 @@ export default defineComponent({
 	computed: {
 		development() {
 			return isDevelopment(this.installed);
+		},
+		shortVersion() {
+			return getShortVersion(this.installed);
 		},
 		nightly() {
 			return isNightly(this.installed);
@@ -336,6 +351,23 @@ export default defineComponent({
 <style scoped>
 .footer-logo {
 	height: 1rem;
+}
+/* Hansen Electric blue */
+.edition-link {
+	color: #53a9ff;
+}
+.edition-button,
+.edition-button:hover,
+.edition-button:focus,
+.edition-button:active {
+	background-color: #53a9ff !important;
+	border-color: #53a9ff !important;
+	color: #151515 !important;
+}
+.edition-button:hover,
+.edition-button:active {
+	background-color: #67b3ff !important;
+	border-color: #67b3ff !important;
 }
 .about-table th {
 	padding-right: 1rem;
