@@ -52,6 +52,12 @@ components:
         availableVersion:
           description: Latest available evcc version.
           type: string
+        evccVersion:
+          description: Official evcc release this version is based on.
+          type: string
+        availableEvccVersion:
+          description: Newer official evcc release.
+          type: string
         system:
           description: Operating system and architecture.
           type: string
@@ -776,6 +782,13 @@ components:
       enum:
         - 3p4w
         - 3p3w
+    HeaterAction:
+      description: Operating mode of a heater.
+      type: string
+      enum:
+        - boost
+        - normal
+        - dim
     Hems:
       description: Home energy management system integration.
       type: object
@@ -1278,11 +1291,21 @@ components:
       type: object
       properties:
         action:
-          description: Suggested charging action.
+          description: Suggested charging action, or operating mode of a heater with flexible demand.
+          anyOf:
+            - type: string
+              enum:
+                - charge
+            - type: string
+              enum:
+                - stop
+            - $ref: "#/components/schemas/HeaterAction"
+        nextAction:
+          $ref: "#/components/schemas/HeaterAction"
+          description: Next planned operating mode of a heater.
+        nextStart:
+          description: Start of the next planned operating mode.
           type: string
-          enum:
-            - charge
-            - stop
         charge:
           description: Recommended charge power in W.
           type: number
@@ -1312,6 +1335,9 @@ components:
           type: number
         maxTemp:
           description: Upper bound of the temperature scale for heating devices, in degrees.
+          type: number
+        targetTemp:
+          description: Temperature the heating device is currently aiming for, in degrees. Shown instead of the limit.
           type: number
       required:
         - minTemp

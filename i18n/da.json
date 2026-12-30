@@ -1424,8 +1424,14 @@
     },
     "version": {
       "availableLong": "Opdatering tilgængelig",
+      "checkFailed": "Søgningen mislykkedes. Prøv igen senere.",
+      "checkForUpdates": "Søg efter opdateringer",
+      "checking": "Søger…",
       "community": "evcc-fællesskabet",
+      "evccUpdateHint": "evcc {version} er udkommet. Den kommer med en senere HE-version.",
+      "labelEditionVersion": "HE-version",
       "labelEmail": "Email",
+      "labelEvccVersion": "evcc-version",
       "labelPhone": "Telefon",
       "labelRelease": "Udgivet",
       "labelVersion": "Version",
@@ -1444,6 +1450,7 @@
       "modalUpdateStarted": "Starter den nye version af evcc…",
       "modalUpdateStatusStart": "Installation startede:",
       "modalViewOnGitHub": "Se på GitHub",
+      "noUpdates": "Ingen opdateringer fundet.",
       "openSource": "open source",
       "poweredBy": "drevet af"
     }

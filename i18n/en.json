@@ -1377,8 +1377,14 @@
     },
     "version": {
       "availableLong": "update available",
+      "checkFailed": "Check failed. Please try again later.",
+      "checkForUpdates": "Check for updates",
+      "checking": "Checking…",
       "community": "evcc community",
+      "evccUpdateHint": "evcc {version} is out. It will come with a later HE version.",
+      "labelEditionVersion": "HE version",
       "labelEmail": "Email",
+      "labelEvccVersion": "evcc version",
       "labelPhone": "Phone",
       "labelRelease": "Release",
       "labelVersion": "Version",
@@ -1398,6 +1404,7 @@
       "modalUpdateStarted": "Starting the new version of evcc…",
       "modalUpdateStatusStart": "Installation started:",
       "modalViewOnGitHub": "View on GitHub",
+      "noUpdates": "No updates found.",
       "openSource": "open source",
       "poweredBy": "powered by"
     }

@@ -5,17 +5,14 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/evcc-io/evcc/core/keys"
 	"github.com/evcc-io/evcc/util"
 	"github.com/google/go-github/v32/github"
 	"github.com/gorilla/mux"
 )
 
-const (
-	checkInterval = time.Hour
-
-	// minCheckInterval limits checks requested by the UI, GitHub allows 60 anonymous requests per hour
-	minCheckInterval = 2 * time.Minute
-)
+// checkInterval is the time between regular checks, the UI can request one at any time
+const checkInterval = 24 * time.Hour
 
 type webServer interface {
 	Router() *mux.Router
@@ -25,34 +22,8 @@ type watch struct {
 	log     *util.Logger
 	outChan chan<- util.Param
 	repo    *Repo
-	checkC  chan struct{}
-}
-
-// checkHandler requests a version check. The result is published like for the regular checks.
-func (u *watch) checkHandler(w http.ResponseWriter, r *http.Request) {
-	select {
-	case u.checkC <- struct{}{}:
-	default: // already requested
-	}
-
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// waitForCheck blocks until the next regular check, or an earlier requested one that is not too soon
-func (u *watch) waitForCheck(last time.Time, interval, minInterval time.Duration) {
-	timer := time.NewTimer(time.Until(last.Add(interval)))
-	defer timer.Stop()
-
-	for {
-		select {
-		case <-timer.C:
-			return
-		case <-u.checkC:
-			if time.Since(last) >= minInterval {
-				return
-			}
-		}
-	}
+	evcc    *Repo // official releases
+	checkC  chan chan error
 }
 
 func (u *watch) Send(key string, val any) {
@@ -62,29 +33,73 @@ func (u *watch) Send(key string, val any) {
 	}
 }
 
-func (u *watch) watchReleases(installed string, out chan *github.RepositoryRelease) {
-	var known string
+// checkHandler checks for new versions. They are published like for the regular checks.
+func (u *watch) checkHandler(w http.ResponseWriter, r *http.Request) {
+	done := make(chan error, 1)
 
-	for {
-		last := time.Now()
-		rel, err := u.findReleaseUpdate(installed)
-		if err == nil && rel != nil && *rel.TagName != known {
-			known = *rel.TagName
-			u.log.INFO.Printf("new version available: %s", known)
-			go u.fetchReleaseNotes(installed)
-			out <- rel
-		}
+	select {
+	case u.checkC <- done:
+	case <-r.Context().Done():
+		return
+	}
+
+	select {
+	case err := <-done:
 		if err != nil {
-			u.log.ERROR.Printf("version check failed: %v (installed: %s)", err, installed)
+			http.Error(w, "version check failed", http.StatusBadGateway)
+			return
 		}
-
-		u.waitForCheck(last, checkInterval, minCheckInterval)
+		w.WriteHeader(http.StatusNoContent)
+	case <-r.Context().Done():
 	}
 }
 
+func (u *watch) watchReleases(installed string, out chan *github.RepositoryRelease) {
+	tick := time.NewTicker(checkInterval)
+
+	var done chan error
+	for {
+		err := u.check(installed, out)
+		if err != nil {
+			u.log.ERROR.Printf("version check failed: %v (installed: %s)", err, installed)
+		}
+		if done != nil {
+			done <- err
+		}
+
+		select {
+		case <-tick.C:
+			done = nil
+		case done = <-u.checkC:
+		}
+	}
+}
+
+// check publishes newer versions
+func (u *watch) check(installed string, out chan *github.RepositoryRelease) error {
+	rel, err := findReleaseUpdate(u.repo, installed)
+	if rel != nil {
+		u.log.INFO.Printf("new version available: %s", rel.GetTagName())
+		go u.fetchReleaseNotes(installed)
+		out <- rel
+	}
+
+	if u.evcc == nil {
+		return err
+	}
+
+	rel, evccErr := findReleaseUpdate(u.evcc, util.EvccVersion)
+	if rel != nil {
+		u.log.INFO.Printf("new official evcc version available: %s", rel.GetTagName())
+		u.Send(keys.AvailableEvccVersion, rel.GetTagName())
+	}
+
+	return errors.Join(err, evccErr)
+}
+
 // findReleaseUpdate validates if updates are available
-func (u *watch) findReleaseUpdate(installed string) (*github.RepositoryRelease, error) {
-	rel, err := u.repo.GetLatestRelease()
+func findReleaseUpdate(repo *Repo, installed string) (*github.RepositoryRelease, error) {
+	rel, err := repo.GetLatestRelease()
 	if err != nil {
 		return nil, err
 	}

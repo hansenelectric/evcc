@@ -46,4 +46,8 @@ const (
 	AuthProviders       = "authProviders"
 	DeviceColors        = "deviceColors"
 	Onboarding          = "onboarding" // setup wizard and checklist state
+
+	// official evcc release this edition is based on
+	EvccVersion          = "evccVersion"
+	AvailableEvccVersion = "availableEvccVersion"
 )

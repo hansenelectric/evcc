@@ -214,6 +214,10 @@ export interface State {
   version?: string;
   /** Latest available evcc version. */
   availableVersion?: string;
+  /** Official evcc release this version is based on. */
+  evccVersion?: string;
+  /** Newer official evcc release. */
+  availableEvccVersion?: string;
   /**
    * Operating system and architecture.
    * @example "linux/amd64"

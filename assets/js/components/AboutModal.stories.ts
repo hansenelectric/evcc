@@ -91,8 +91,10 @@ StableUpdateAvailable.args = {
 
 export const StableUpdateWithUpdater = Template.bind({});
 StableUpdateWithUpdater.args = {
-  installed: "0.303.0",
-  availableVersion: "0.303.1",
+  installed: "2026.12.01",
+  availableVersion: "2026.12.02",
+  evccVersion: "0.303.0",
+  availableEvccVersion: "0.303.1",
   releaseNotes,
   hasUpdater: true,
 };

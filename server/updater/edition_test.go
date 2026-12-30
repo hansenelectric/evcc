@@ -9,7 +9,7 @@ import (
 )
 
 func TestEditionVersionOrder(t *testing.T) {
-	versions := []string{"0.321.1", "0.321.1.1", "0.321.1.2-HE", "0.321.1.3-HE", "0.321.1.A", "0.321.1.B", "0.321.1.Z", "0.322.0", "0.322.0.A", "0.322.1.A"}
+	versions := []string{"0.321.1", "0.321.1.1", "0.321.1.2-HE", "0.321.1.3-HE", "0.321.1.A", "0.321.1.B", "0.321.1.Z", "0.322.0", "0.322.0.A", "0.322.1.A", "2026.12.01", "2026.12.02", "2026.12.10", "2027.01.01"}
 	for i := 1; i < len(versions); i++ {
 		prev, err := parseVersion(versions[i-1])
 		require.NoError(t, err)

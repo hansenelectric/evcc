@@ -1,5 +1,5 @@
 <template>
-	<GenericModal id="aboutModal" @opened="opened">
+	<GenericModal id="aboutModal" @opened="acknowledge">
 		<template #title>
 			<a :href="websiteUrl" target="_blank" rel="noopener noreferrer">
 				<BrandLogo :custom-logo="customLogo" :custom-brand="customBrand" />
@@ -25,7 +25,13 @@
 			<table class="about-table">
 				<tbody>
 					<tr>
-						<th>{{ $t("footer.version.labelVersion") }}</th>
+						<th>
+							{{
+								evccVersion
+									? $t("footer.version.labelEditionVersion")
+									: $t("footer.version.labelVersion")
+							}}
+						</th>
 						<td v-if="development">---</td>
 						<td v-else>
 							<div class="d-flex flex-wrap column-gap-2 align-items-baseline">
@@ -44,6 +50,34 @@
 									{{ $t("footer.version.latestVersion") }}
 								</Badge>
 							</div>
+						</td>
+					</tr>
+					<tr v-if="evccVersion" data-testid="evcc-version">
+						<th>{{ $t("footer.version.labelEvccVersion") }}</th>
+						<td>
+							<div class="d-flex flex-wrap column-gap-2 align-items-baseline">
+								<a
+									class="text-nowrap"
+									:href="evccReleaseUrl"
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									v{{ evccVersion }}
+								</a>
+								<Badge v-if="availableEvccVersion">
+									{{ $t("footer.version.availableLong") }}
+								</Badge>
+								<Badge v-else-if="canCheck" variant="muted">
+									{{ $t("footer.version.latestVersion") }}
+								</Badge>
+							</div>
+							<small v-if="availableEvccVersion" class="d-block evcc-gray">
+								{{
+									$t("footer.version.evccUpdateHint", {
+										version: availableEvccVersion,
+									})
+								}}
+							</small>
 						</td>
 					</tr>
 					<tr>
@@ -72,6 +106,25 @@
 					</tr>
 				</tbody>
 			</table>
+
+			<div v-if="canCheck" class="mt-3 d-flex flex-wrap align-items-center gap-3">
+				<button
+					type="button"
+					class="btn btn-sm btn-outline-secondary"
+					data-testid="check-update"
+					:disabled="checking"
+					@click="checkForUpdate"
+				>
+					{{
+						checking
+							? $t("footer.version.checking")
+							: $t("footer.version.checkForUpdates")
+					}}
+				</button>
+				<span v-if="checkResult" role="status" :class="{ 'text-danger': checkFailed }">
+					{{ checkResult }}
+				</span>
+			</div>
 
 			<!-- changelog -->
 			<template v-if="newVersionAvailable">
@@ -167,6 +220,8 @@ export default defineComponent({
 		installed: { type: String, default: "" },
 		commit: { type: String, default: "" },
 		availableVersion: String,
+		evccVersion: String,
+		availableEvccVersion: String,
 		releaseNotes: String,
 		hasUpdater: Boolean,
 		uploadMessage: String,
@@ -182,6 +237,9 @@ export default defineComponent({
 		return {
 			updateStarted: false,
 			updateStatus: "",
+			checking: false,
+			checkDone: false,
+			checkFailed: false,
 		};
 	},
 	computed: {
@@ -190,6 +248,20 @@ export default defineComponent({
 		},
 		nightly() {
 			return isNightly(this.installed);
+		},
+		canCheck() {
+			return !this.development && !this.nightly;
+		},
+		checkResult() {
+			if (this.checking || !this.checkDone) return "";
+			if (this.checkFailed) return this.$t("footer.version.checkFailed");
+			// new versions are shown above
+			if (this.newVersionAvailable || this.availableEvccVersion) return "";
+			return this.$t("footer.version.noUpdates");
+		},
+		evccReleaseUrl() {
+			const version = this.availableEvccVersion || this.evccVersion;
+			return `${GITHUB_REPO}/releases/tag/${version}`;
 		},
 		releaseName() {
 			return getReleaseName(this.installed);
@@ -240,18 +312,18 @@ export default defineComponent({
 			const tag = version === "0.321.1.A" ? "0.321.1.3-HE" : version;
 			return `${RELEASE_REPO}/releases/tag/${tag}`;
 		},
-		opened() {
-			this.acknowledge();
-			this.checkForUpdate();
-		},
 		async checkForUpdate() {
-			if (this.development || this.nightly) return;
+			this.checking = true;
+			this.checkFailed = false;
 			try {
-				// a new version arrives via websocket
-				await api.post("update/check", undefined, { validateStatus: () => true });
+				// new versions arrive via websocket
+				await api.post("update/check");
 			} catch (e) {
 				console.warn("update check failed", e);
+				this.checkFailed = true;
 			}
+			this.checking = false;
+			this.checkDone = true;
 		},
 		acknowledge() {
 			if (!this.newVersionAvailable) return;
@@ -268,6 +340,7 @@ export default defineComponent({
 .about-table th {
 	padding-right: 1rem;
 	font-weight: normal;
+	white-space: nowrap;
 	vertical-align: top;
 }
 .about-table td {

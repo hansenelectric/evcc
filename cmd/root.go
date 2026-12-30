@@ -507,6 +507,7 @@ func runRoot(cmd *cobra.Command, args []string) {
 
 	// publish system infos
 	valueChan <- util.Param{Key: keys.Version, Val: util.FormattedVersion()}
+	valueChan <- util.Param{Key: keys.EvccVersion, Val: util.EvccVersion}
 	valueChan <- util.Param{Key: keys.Config, Val: viper.ConfigFileUsed()}
 	valueChan <- util.Param{Key: keys.Database, Val: db.FilePath()}
 	valueChan <- util.Param{Key: keys.System, Val: util.System()}
