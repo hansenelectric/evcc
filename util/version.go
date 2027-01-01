@@ -6,7 +6,7 @@ const (
 	DevVersion = "0.0.0"
 
 	// EvccVersion is the official evcc release this edition is based on
-	EvccVersion = "0.321.1"
+	EvccVersion = "0.322.0"
 )
 
 var (
